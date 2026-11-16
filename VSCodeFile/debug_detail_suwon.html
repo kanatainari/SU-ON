@@ -1,0 +1,1743 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<title>수원대학교  > 수원광장 > 공지사항 > 통합공지</title>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no"/>
+<script src="/cms/gen/js/20181122_763883354787491.js"></script>
+<link rel="stylesheet" href="/cms/gen/css/20190130_6724400145904483.css" type="text/css" />
+<link rel="stylesheet" href="/cms/gen/css/20190130_6724385905465519.css" type="text/css" />
+<link rel="stylesheet" href="/cms/gen/css/20190321_84226411763450.css" type="text/css" />
+<link rel="stylesheet" href="/cms/gen/css/20190325_263812853254161.css" type="text/css" />
+<link rel="stylesheet" href="/cms/gen/css/20190325_263888001588051.css" type="text/css" />
+<link rel="stylesheet" href="/usr/skin/board/suwon_mainhp_common_notice/css/board.css" type="text/css" />
+<script type="text/javascript" charset="utf-8" src="/var/ckeditor/ckeditor.js"></script>
+<script type="text/javascript" src="/com/js/jquery.form.js"></script>
+<script type="text/javascript" src="/usr/skin/board/suwon_mainhp_common_notice/js/list.js" defer></script>
+<script type="text/javascript" src="/cms/gen/js/20181122_763767764903914.js"></script>
+<script type="text/javascript" src="/cms/gen/js/20190130_6724493903017129.js"></script>
+<script type="text/javascript" src="/cms/gen/js/20190130_6724465609900588.js"></script>
+<script type="text/javascript" src="/cms/gen/js/20190130_6724481664125653.js"></script>
+<script type="text/javascript" src="/cms/gen/js/20190321_84178383999836.js"></script>
+</head>
+<body>
+
+<div id="skipnavigation">
+	<a href="#gnb">주메뉴 바로가기</a>
+    <a href="#maintext">본문 바로가기</a>
+    <a href="#footer">하단 바로가기</a>
+</div>
+<div id="wrap">
+		<div id="topnotice" class="hide"></div>
+		<!-- header start -->
+		<div id="header">
+
+		
+
+<script type="text/javascript">
+$(document).ready(function(){
+
+	//suwonIntro();
+
+	var url = "/mainHp/popup/listForAjax.html";
+	$.ajax({
+		url : url,
+		type : "post",
+		success : function(data){
+			if(data.result=="success"){
+				var html = "";
+				var now = new Date();
+				var year= now.getFullYear();
+				var mon = (now.getMonth()+1)>9 ? ''+(now.getMonth()+1) : '0'+(now.getMonth()+1);
+				var day = now.getDate()>9 ? ''+now.getDate() : '0'+now.getDate();
+
+				var todayDt = new Date(year, mon, day);
+
+				
+				/* for(var i = 0; i < data.list.length; i++){
+					//2019 가을학기 S+LP 환급형 외국어 집중 과정 개강 경우..
+					html += "<div class=\"popup_item\">";
+					html += " <div class=\"icon_box\">";
+					html += "	<span class=\"icon_01\"></span>";
+					html += " </div>";
+					html += "	<div class=\"popup_txt\">";
+					html += "		<strong class=\"tit text-overflow ellipsis\">"+data.list[i].bbstitle+"</strong>";
+					if(data.list[i].bbsno == "83074"){
+						html += "		<a href=\"https://www.eslscat.com/class/suwon/intro.asp\" class=\"popup_more\">자세히보기</a>";
+					}else{
+						html += "		<a href=\"/index.html?menuno=674&bbsno="+data.list[i].bbsno+"&boardno="+data.list[i].boardno+"&ztag=rO0ABXQARTxjYWxsIHR5cGU9ImJvYXJkIiBubz0iNjY3IiBza2luPSJzdXdvbl9tYWluaHBfY29tbW9uX25vdGljZSI%2BPC9jYWxsPg%3D%3D&siteno="+data.list[i].siteno+"&act=view\" class=\"popup_more\">자세히보기</a>";
+					}
+					html += "	</div>";
+					html += "</div>";
+				} */
+
+				for(var i=0; i < data.popuplist.length; i++){
+					
+					// 시작날짜 지정시
+					if(data.popuplist[i].SDATE != null){
+					
+						var startYear = data.popuplist[i].SDATE.substring(0,4);
+						var startMonth = data.popuplist[i].SDATE.substring(5,7);
+						var startDay = data.popuplist[i].SDATE.substring(8,10);
+						
+						var startDt = new Date(startYear, startMonth, startDay);
+						
+						if( startDt <= todayDt){
+							//종료날짜 지정시
+							if(data.popuplist[i].EDATE != null){
+								
+								var endYear = data.popuplist[i].EDATE.substring(0,4);
+								var endMonth = data.popuplist[i].EDATE.substring(5,7);
+								var endDay = data.popuplist[i].EDATE.substring(8,10);
+								
+								var endDt = new Date(endYear, endMonth, endDay);
+								if( todayDt <= endDt){
+									html += "<div class=\"popup_item\">";
+									html += " <div class=\"icon_box\">";
+									html += "	<span class=\"icon_01\"></span>";
+									html += " </div>";
+									html += "	<div class=\"popup_txt\">";
+									html += "		<strong class=\"tit text-overflow ellipsis\">"+data.popuplist[i].TITLE+"</strong>";
+									html += "		<a href=\""+data.popuplist[i].POPUPLINK+"\" class=\"popup_more\" target=\"_blank\">자세히보기</a>";
+									html += "	</div>";
+									html += "</div>";
+								}
+								
+							//종료날짜 지정 안할시	(* 무제한)
+							}else{
+									html += "<div class=\"popup_item\">";
+									html += " <div class=\"icon_box\">";
+									html += "	<span class=\"icon_01\"></span>";
+									html += " </div>";
+									html += "	<div class=\"popup_txt\">";
+									html += "		<strong class=\"tit text-overflow ellipsis\">"+data.popuplist[i].TITLE+"</strong>";
+									html += "		<a href=\""+data.popuplist[i].POPUPLINK+"\" class=\"popup_more\" target=\"_blank\">자세히보기</a>";
+									html += "	</div>";
+									html += "</div>";
+							}
+						}
+					//시작날짜 지정 안할시	
+					}else{
+						
+						//종료날짜 지정시
+						if(data.popuplist[i].EDATE != null){
+							
+							var endYear = data.popuplist[i].EDATE.substring(0,4);
+							var endMonth = data.popuplist[i].EDATE.substring(5,7);
+							var endDay = data.popuplist[i].EDATE.substring(8,10);
+							
+							var endDt = new Date(endYear, endMonth, endDay);
+							if( todayDt <= endDt){
+								html += "<div class=\"popup_item\">";
+								html += " <div class=\"icon_box\">";
+								html += "	<span class=\"icon_01\"></span>";
+								html += " </div>";
+								html += "	<div class=\"popup_txt\">";
+								html += "		<strong class=\"tit text-overflow ellipsis\">"+data.popuplist[i].TITLE+"</strong>";
+								html += "		<a href=\""+data.popuplist[i].POPUPLINK+"\" class=\"popup_more\" target=\"_blank\">자세히보기</a>";
+								html += "	</div>";
+								html += "</div>";
+							}
+							
+						//종료날짜 지정 안할시	(* 무제한)
+						}else{
+								html += "<div class=\"popup_item\">";
+								html += " <div class=\"icon_box\">";
+								html += "	<span class=\"icon_01\"></span>";
+								html += " </div>";
+								html += "	<div class=\"popup_txt\">";
+								html += "		<strong class=\"tit text-overflow ellipsis\">"+data.popuplist[i].TITLE+"</strong>";
+								html += "		<a href=\""+data.popuplist[i].POPUPLINK+"\" class=\"popup_more\" target=\"_blank\">자세히보기</a>";
+								html += "	</div>";
+								html += "</div>";
+						}
+						
+					}
+					
+				}
+				
+				$("#popup_list").empty();
+				$("#popup_list").html(html);
+				
+				goS();
+				
+			}else if(data.result=="fail"){
+				
+			}			
+		},
+		error : function(data){
+			//alert("실행중 오류가 발생하였습니다. \n다시 시도해 주세요.");
+			return false;
+		}
+	});		
+	
+	var popupStatus = sessionStorage.getItem("popupStatus");
+	
+	if(popupStatus=="close"){
+		/* $(".popup_wrap").hide();		
+		$(this).removeClass("on"); */
+		$(".popup_open").addClass("on");
+		$(".popup_wrap").css("display","none");
+	}else{
+		$(".popup_wrap").slideDown(200);		
+		$(".popup_close").addClass("on");
+		$(this).removeClass("on");
+	}
+
+	//팝업닫기
+	$(".popup_close").click(function() {
+		$(".popup_wrap").slideUp(200);
+		$(".popup_open").addClass("on");
+		$(this).removeClass("on");
+		sessionStorage.setItem("popupStatus", "close");
+	});
+	
+	//팝업열기
+	$(".popup_open").click(function() {
+		$(".popup_wrap").slideDown(200);		
+		$(".popup_close").addClass("on");
+		$(this).removeClass("on");
+		sessionStorage.setItem("popupStatus", "open");
+	});
+	
+});
+
+function goS(){
+	//popup
+	$('.popup_list').slick({
+		slidesToShow: 3,
+		slidesToScroll: 1,
+	  	autoplay: true,
+		autoplaySpeed: 2000,
+		responsive: [
+					{
+					  breakpoint: 1200,
+					  settings: {
+						slidesToShow: 2,
+						slidesToScroll: 1
+					  }
+					},
+					{
+					  breakpoint: 768,
+					  settings: {
+						slidesToShow: 1,
+						slidesToScroll: 1
+					  }
+					}
+				  ]
+	});		
+}
+
+
+</script>
+
+	<div class="popup_wrap">
+		<div class="popup_inner">
+			<div class="popup_list" id="popup_list">
+			</div><!--//popup_list-->
+		</div><!--//popup_inner-->
+		<a href="javascript:void(0);" class="popup_close on">팝업닫기</a>
+	</div><!--//popup_wrap -->
+	<a href="javascript:void(0);" class="popup_open">팝업열기</a><!-- 메인화면 "English中文日本語사이트맵" 양쪽옆 바탕색 -->
+		<div id="header_top" style="background-color: #fbfcfe;">
+			<div class="tnb_wrap">
+				<!--
+				<div class="tnb">
+					<a href="/index.html?menuno=1965" class="btn_sitemap">사이트맵</a>
+				</div>
+				-->
+				<div class="language">
+					<!--<div class="title">LANGUAGE</div>-->
+					<ul class="list">
+
+						<li><a href="http://admit-en.suwon.ac.kr" target="_blank">International Students Admission</a></li>
+						<!--<li><a href="http://en.suwon.ac.kr" target="_blank">English</a></li>-->
+						<li><a href="http://cn.suwon.ac.kr" target="_blank">中文</a></li>
+						<li><a href="http://jp.suwon.ac.kr" target="_blank">日本語</a></li>
+						<li><a href="/index.html?menuno=1965" class="btn_sitemap">사이트맵</a></li>
+<!--
+						<li><a href="/eng/index.html?menuno=593" target="_blank">English</a></li>
+						<li><a href="/chn/index.html?menuno=593" target="_blank">中文</a></li>
+						<li><a href="/jpn/index.html?menuno=593" target="_blank">日本語</a></li>
+						<li><a href="/index.html?menuno=1965" class="btn_sitemap">사이트맵</a></li>
+-->
+					</ul>
+				</div>
+			</div>
+		</div>
+
+
+	<div class="header_wrap">
+		<div class="header_inner">
+			<h1>
+				<a href="/index.html?menuno=593"><img src="/usr/images/suwon/logo.png" alt="수원대학교 로고" title="수원대학교 로고" /></a>
+				<button class="btn_sitemap">전체메뉴</button>
+			</h1>
+
+			
+			<div class="gnb_wrap">
+			<a href="#" class="gnb_close">닫기</a>
+				<ul class="gnb" id="gnb">
+					<li class="depth1_li"><a href="#">학교소개</a>
+						<div class="gnbmenu_wrap">
+							<div class="title">
+								<p class="en">THE UNIVERSITY OF SUWON</p>
+								<p>학교소개</p>
+							</div>
+							<ul class="depth2">
+								<li class="depth2_li"><a href="/index.html?menuno=595">수원대소개</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=596">건학이념</a></li>
+										<li><a href="/index.html?menuno=800">연혁</a></li>
+										<li><a href="/index.html?menuno=803">교육목적체계/인재상</a></li>
+										<li><a href="/index.html?menuno=805">중장기 발전계획</a></li>
+										<li><a href="/index.html?menuno=610">홍보영상</a></li>
+										<li><a href="/index.html?menuno=611">수원갤러리</a></li>
+										<li><a href="/index.html?menuno=614">브로셔</a></li>
+										<li><a href="/index.html?menuno=615">자매결연대학</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=616">대학상징</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=617">상징동물</a></li>
+										<!--<li><a href="/index.html?menuno=2255">교훈</a></li>-->
+										<li><a href="/index.html?menuno=618">교가</a></li>
+										<li><a href="/index.html?menuno=619">UI</a></li>
+										<li><a href="/index.html?menuno=620">슬로건</a></li>
+										<li><a href="/index.html?menuno=2183">PPT 양식 다운로드</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=621">대학현황</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=622">대학기구</a></li>
+										<li><a href="/index.html?menuno=632">규정</a></li>
+										<li><a href="/index.html?menuno=3046">요람</a></li>
+										<li><a href="/index.html?menuno=633">예/결산공고</a></li>
+										<li><a href="/index.html?menuno=634">등록금심의위원회</a></li>
+										<li><a href="/index.html?menuno=635">대학평의원회</a></li>
+										<!--<li><a href="/index.html?menuno=637">통계</a></li>-->
+										<li><a href="/index.html?menuno=639">대학자체평가</a></li>
+										<li><a href="/index.html?menuno=640">교육만족도조사</a></li>
+										<li><a href="/index.html?menuno=642">정보공개</a></li>
+										<li><a href="/index.html?menuno=3189">적립금 운용현황</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=646">열린총장실</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=647">총장인사말</a></li>
+										<li><a href="/index.html?menuno=648">총장프로필</a></li>
+										<li><a href="/index.html?menuno=649">역대총장</a></li>
+										<li><a href="/index.html?menuno=650">총장과의 대화</a></li>
+										<li><a href="/index.html?menuno=651">총장동정</a></li>
+									</ul>
+								</li>
+							</ul>
+							<ul class="depth2">
+								<li class="depth2_li"><a href="/index.html?menuno=652">캠퍼스</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=653">전화번호</a></li>
+										<li><a href="/index.html?menuno=654">찾아오시는길</a></li>
+<!--										<li><a href="/index.html?menuno=655">셔틀버스 시간표</a></li>-->
+										<li><a href="/index.html?menuno=656">대중교통(버스)안내</a></li>
+										<li><a href="/index.html?menuno=657">캠퍼스안내도</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=658">학교법인</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=659">임원현황</a></li>
+										<li><a href="/index.html?menuno=660">이사회 회의록</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=661">대학발전기금</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=662">수원대학교 발전기금</a></li>
+										<li><a href="/index.html?menuno=663">고운학원 기부금</a></li>
+										<li><a href="/index.html?menuno=3164">발전기금 캠페인 안내</a></li>
+                                 <li><a href="/index.html?menuno=3193">기부자 예우</a></li>
+									</ul>
+								</li>
+							</ul>
+						</div>
+					</li>
+					<li class="depth1_li"><a href="#">입학/교육</a>
+						<div class="gnbmenu_wrap">
+							<div class="title">
+								<p class="en">THE UNIVERSITY OF SUWON</p>
+								<p>입학/교육</p>
+							</div>
+							<ul class="depth2">
+								<li class="depth2_li"><a href="/index.html?menuno=665">입학</a>
+									<ul class="depth3">
+										<li><a href="http://ipsi.suwon.ac.kr/" target="_blank" class="new">대학</a></li>
+										<li><a href="/index.html?menuno=782">대학원</a></li>
+<!--										<li><a href="https://usw2564.blog.me/" target="_blank" class="new">외국인유학생입학</a></li> -->
+										<li><a href="http://admit-en.suwon.ac.kr/" target="_blank" class="new">외국인유학생입학</a></li>
+										<li><a href="http://koredu.suwon.ac.kr/" target="_blank" class="new">한국어 교육과정</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=670">대학</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=671">인성교양대학</a></li>
+										<li><a href="/index.html?menuno=773">인문사회융합대학</a></li>
+										<li><a href="/index.html?menuno=774">경영공학대학</a></li>
+										<li><a href="/index.html?menuno=775">혁신공과대학</a></li>
+										<li><a href="/index.html?menuno=776">지능형SW융합대학</a></li>
+										<li><a href="/index.html?menuno=777">라이프케어사이언스대학</a></li>
+										<li><a href="/index.html?menuno=778">디자인앤아트대학</a></li>
+										<li><a href="/index.html?menuno=779">음악테크놀로지대학</a></li>
+										<li><a href="/index.html?menuno=780">문화예술융합대학</a></li>
+										<li><a href="/index.html?menuno=781">글로벌인재대학</a></li>
+										<li><a href="/index.html?menuno=3171">자유전공학부</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=782">대학원</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=783">일반대학원</a></li>
+										<li><a href="/index.html?menuno=784">공공정책대학원</a></li>
+										<li><a href="/index.html?menuno=785">교육대학원</a></li>
+										<li><a href="/index.html?menuno=786">경영대학원</a></li>
+										<li><a href="/index.html?menuno=787">공학대학원</a></li>
+										<li><a href="/index.html?menuno=788">사회복지대학원</a></li>
+										<li><a href="/index.html?menuno=789">호텔관광대학원</a></li>
+										<li><a href="/index.html?menuno=790">미술대학원</a></li>
+										<li><a href="/index.html?menuno=791">음악대학원</a></li>
+										<li><a href="/index.html?menuno=792">고용서비스대학원</a></li>
+										<li><a href="/index.html?menuno=793">스포츠과학대학원</a></li>
+										<li><a href="/index.html?menuno=794">문화예술대학원</a></li>
+										<!--<li><a href="/index.html?menuno=795">뷰티사이언스대학원</a></li>-->
+										<!--<li><a href="/index.html?menuno=799">인공지능대학원</a></li>-->
+										<li><a href="/index.html?menuno=2975">글로벌창업대학원</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="https://cced.suwon.ac.kr/" target="_blank">미래융합교육원</a></li>
+							</ul>
+						</div>
+					</li>
+					<li class="depth1_li"><a href="#">산학/연구</a>
+						<div class="gnbmenu_wrap">
+							<div class="title">
+								<p class="en">THE UNIVERSITY OF SUWON</p>
+								<p>산학/연구</p>
+							</div>
+							<ul class="depth2">
+								<li class="depth2_li"><a href="/index.html?menuno=1989">산학협력단</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=1989">산학협력단</a></li>
+										<li><a href="/index.html?menuno=1968">그린카에너지활용부품센터</a></li>
+										<li><a href="/index.html?menuno=1969" style="letter-spacing: -2px;">3차원대형부품융합계측지원센터</a></li>
+										<!--<li><a href="/index.html?menuno=1970">환경청정기술연구센터</a></li>-->
+										<li><a href="/index.html?menuno=1971">반도체기술혁신센터</a></li>
+										<li><a href="/index.html?menuno=1972">중소기업산학협력센터</a></li>
+										<li><a href="/index.html?menuno=1973" style="letter-spacing: -1px;">U-City 보안감시기술협력센터</a></li>
+										<li><a href="/index.html?menuno=1974">신소재융합기기분석센터</a></li>
+										<!--<li><a href="/index.html?menuno=1975">신뢰성혁신센터</a></li>-->
+										<li><a href="/index.html?menuno=1977">기능성바이오센터</a></li>
+										<li><a href="/index.html?menuno=1979">WISE 센터</a></li>
+										<!--<li><a href="/index.html?menuno=1981">오산시오산숲어린이집</a></li>-->
+										<li><a href="/index.html?menuno=1980">화성시시립숲속어린이집</a></li>
+<!--										<li><a href="/index.html?menuno=1982">화성시 다문화가족지원센터</a></li>-->
+										<li><a href="/index.html?menuno=1983" style="letter-spacing: -1.5px;">화성시 어린이급식관리지원센터</a></li>
+										<li><a href="/index.html?menuno=1984">화성시 육아종합지원센터</a></li>
+									</ul>
+								</li>
+
+								<li class="depth2_li"><a href="/index.html?menuno=716">창업지원단</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=627">창업지원단</a></li>
+										<li><a href="/index.html?menuno=2025">기업가정신센터</a></li>
+										<li><a href="/index.html?menuno=2026">DS&ML센터</a></li>
+										<li><a href="/index.html?menuno=2027">창업보육센터</a></li>
+										<li><a href="/index.html?menuno=2028">고운창업지원센터</a></li>
+										<li><a href="https://maker.suwon.ac.kr/?menuno=195">크리에이티브 메이커스센터</a></li>
+										<li><a href="http://wowmakers.suwon.ac.kr/">WoW! Makers</a></li>
+									</ul>
+								</li>
+
+								<li class="depth2_li"><a href="/index.html?menuno=722">연구처</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=722">연구과</a></li>
+									</ul>
+								</li>
+
+
+								<li class="depth2_li"><a href="/index.html?menuno=2173">산학협력부속기관</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=915">DFC센터</a></li>
+										<li><a href="/index.html?menuno=906">VR AR MR 센터</a></li>
+										<li><a href="/index.html?menuno=917">뷰티사이언스연구센터</a></li>
+										<li><a href="/index.html?menuno=3021">클라우드혁신센터</a></li>
+									</ul>
+								</li>
+<!--
+								<li class="depth2_li"><a href="/index.html?menuno=697">산학협력단</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=698">산학협력단</a></li>
+										<li><a href="/index.html?menuno=699">그린카에너지활용부품센터</a></li>
+										<li><a href="/index.html?menuno=700" style="letter-spacing: -2px;">3차원대형부품융합계측지원센터</a></li>
+										<li><a href="/index.html?menuno=709">전자부품소재기술혁신센터</a></li>
+										<li><a href="/index.html?menuno=703">중소기업산학협력센터</a></li>
+										<li><a href="/index.html?menuno=704" style="letter-spacing: -1px;">U-City 보안감시기술협력센터</a></li>
+										<li><a href="/index.html?menuno=705">신소재융합기기분석센터</a></li>
+										<li><a href="/index.html?menuno=707">Creative센터</a></li>
+										<li><a href="/index.html?menuno=708">기능성바이오센터</a></li>
+										<li><a href="/index.html?menuno=710">WISE 센터</a></li>
+										<li><a href="/index.html?menuno=711">화성시시립숲속어린이집</a></li>
+										<li><a href="/index.html?menuno=712">오산시오산숲어린이집</a></li>
+										<li><a href="/index.html?menuno=713">화성시 다문화가족지원센터</a></li>
+										<li><a href="/index.html?menuno=714" style="letter-spacing: -1.5px;">화성시 어린이급식관리지원센터</a></li>
+										<li><a href="/index.html?menuno=715">화성시 육아종합지원센터</a></li>
+									</ul>
+								</li>
+
+								<li class="depth2_li"><a href="/index.html?menuno=716">창업지원단</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=2178">창업지원단</a></li>
+										<li><a href="/index.html?menuno=717">기업가정신센터</a></li>
+										<li><a href="/index.html?menuno=718">DS&ML센터</a></li>
+										<li><a href="/index.html?menuno=719">창업보육센터</a></li>
+										<li><a href="/index.html?menuno=720">고운창업지원센터</a></li>
+										<li><a href="/index.html?menuno=2781">화성시창업지원센터</a></li>
+									</ul>
+								</li>
+
+								<li class="depth2_li"><a href="/index.html?menuno=722">연구처</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=722">연구과</a></li>
+									</ul>
+								</li>
+
+
+								<li class="depth2_li"><a href="/index.html?menuno=2173">산학협력부속기관</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=2174">DFC센터</a></li>
+										<li><a href="/index.html?menuno=2175">VR AR MR 센터</a></li>
+										<li><a href="/index.html?menuno=2176">뷰티사이언스연구센터</a></li>
+									</ul>
+								</li>
+-->
+							</ul>
+						</div>
+					</li>
+					<li class="depth1_li"><a href="#">학사/행정</a>
+						<div class="gnbmenu_wrap">
+							<div class="title">
+								<p class="en">THE UNIVERSITY OF SUWON</p>
+								<p>학사/행정</p>
+							</div>
+							<ul class="depth2">
+								<li class="depth2_li"><a href="/index.html?menuno=726">대학</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=727">학사일정</a></li>
+										<li><a href="/index.html?menuno=835">교과과정</a></li>
+										<li><a href="/index.html?menuno=729">비교과과정</a></li>
+										<li><a href="/index.html?menuno=730">교직이수과정</a></li>
+										<li><a href="/index.html?menuno=853">학적</a></li>
+										<li><a href="/index.html?menuno=732">등록</a></li>
+										<li><a href="/index.html?menuno=865">수업</a></li>
+										<li><a href="/index.html?menuno=879">졸업</a></li>
+										<li><a href="/index.html?menuno=883">장학/학자금대출</a></li>
+										<li><a href="/index.html?menuno=736">학사자료실</a></li>
+										<li><a href="/index.html?menuno=737">외국인 유학생 학사 안내</a></li>
+										<li><a href="/index.html?menuno=738">증명서 신청 안내</a></li>
+										<!--<li><a href="/index.html?menuno=739">학생증 발급 안내</a></li>-->
+										<li><a href="/index.html?menuno=841">병무/예비군</a></li>
+										<li><a href="https://sugang.suwon.ac.kr/"target="_blank"><b>수강신청</b></a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=741">대학원</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=741">대학원</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="#" class="only">교직원행정</a>
+									<ul class="depth3">
+										<li><a href="http://portal.suwon.ac.kr/enview/index.html" target="_blank"  class="new">교직원행정</a></li>
+									</ul>
+								</li>
+							</ul>
+						</div>
+					</li>
+					<li class="depth1_li"><a href="#">대학생활</a>
+						<div class="gnbmenu_wrap">
+							<div class="title">
+								<p class="en">THE UNIVERSITY OF SUWON</p>
+								<p>대학생활</p>
+							</div>
+							<ul class="depth2">
+								<li class="depth2_li"><a href="/index.html?menuno=744">학생지원</a>
+									<ul class="depth3">
+										<li><a href="http://career.suwon.ac.kr/" target="_blank"  class="new">진로 및 취업</a></li>
+										<li><a href="http://service.suwon.ac.kr/" target="_blank" class="new">봉사활동</a></li>
+										<li><a href="/index.html?menuno=747">학생증발급</a></li>
+										<li><a href="http://coun.suwon.ac.kr/" target="_blank"  class="new">학생생활상담</a></li>
+										<li><a href="/index.html?menuno=749">인권센터</a></li>
+										<li><a href="/index.html?menuno=2949">장애학생지원센터</a></li>
+										<li><a href="/index.html?menuno=750">시설대관</a></li>
+										<li><a href="/index.html?menuno=751">주차등록(정기권)</a></li>
+										<li><a href="/index.html?menuno=752">학생보험</a></li>
+										<li><a href="/index.html?menuno=753">보건실</a></li>
+										<li><a href="https://swudorm.suwon.ac.kr/" target="_blank"  class="new">기숙사</a></li>
+										<li><a href="/index.html?menuno=694">분실물습득</a></li>
+										<li><a href="/index.html?menuno=3120">통학버스</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=756">학생활동</a>
+									<ul class="depth3">
+										<li><a href="http://www.swua.co.kr" target="_blank"  class="new">동문</a></li>
+										<li><a href="/index.html?menuno=758">학생회</a></li>
+										<li><a href="https://linktr.ee/CheongCheon?fbclid=PAb21jcAN5KhBleHRuA2FlbQIxMQBzcnRjBmFwcF9pZA81NjcwNjczNDMzNTI0MjcAAafYEw-NneIgmNsolme1FMDdCVK4gyL-fQbk3mGZh5f70h2oeooSy7BEbTctMA_aem_GQ3qx9nRGOs2geiDZNrbqw" target="_blank"  class="new">동아리</a></li>
+										<li><a href="/index.html?menuno=760">언론활동</a></li>
+										<li><a href="/index.html?menuno=2770">학군단</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=761">복지/문화</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=762">금주의 식단</a></li>
+										<li><a href="/index.html?menuno=763">복지·편의 시설</a></li>
+										<li><a href="/index.html?menuno=764">주차안내</a></li>
+										<li><a href="https://www.suwon.ac.kr/index.html?menuno=674&bbsno=83712&boardno=667&siteno=37&act=view">할인몰</a></li>
+										<li><a href="https://www.suwon.ac.kr/index.html?menuno=674&bbsno=84793&boardno=667&siteno=37&act=view">복지몰</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=766">IT서비스</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=767">웹메일</a></li>
+										<li><a href="/index.html?menuno=768">홈페이지 제작</a></li>
+										<li><a href="/index.html?menuno=769">알약 백신</a></li>
+										<li><a href="/index.html?menuno=770">사이버보안 진단의날</a></li>
+										<li><a href="/index.html?menuno=771">무선인터넷 가능지역</a></li>
+										<li><a href="/index.html?menuno=829">소프트웨어 사용</a></li>
+									</ul>
+								</li>
+							</ul>
+						</div>
+					</li>
+					<li class="depth1_li"><a href="#">수원광장</a>
+						<div class="gnbmenu_wrap">
+							<div class="title">
+								<p class="en">THE UNIVERSITY OF SUWON</p>
+								<p>수원광장</p>
+							</div>
+							<ul class="depth2">
+								<li class="depth2_li"><a href="/index.html?menuno=674">공지사항</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=674">통합공지</a></li>
+										<li><a href="/index.html?menuno=675">대학원공지</a></li>
+										<li><a href="/index.html?menuno=676">학과공지</a></li>
+										<li><a href="/index.html?menuno=677">취업공지</a></li>
+										<li><a href="/index.html?menuno=2258">창업공지</a></li>
+										<li><a href="/index.html?menuno=678">입찰공지</a></li>
+										<li><a href="/index.html?menuno=679">국제협력처공지</a></li>
+										<li><a href="/index.html?menuno=680">어학원공지</a></li>
+										<li><a href="/index.html?menuno=2039">교직과공지</a></li>
+										<li><a href="/index.html?menuno=2041">장학/대출</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=1923&cateno=838">온라인 민원창구</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=1923&cateno=838">묻고답하기(Q&A)</a></li>
+										<li><a href="/index.html?menuno=1926&cateno=870">FAQ</a></li>
+										<li><a href="/index.html?menuno=684">의견나눔터</a></li>
+<!--
+										<li><a href="/index.html?menuno=685">칭찬합시다</a></li>
+										<li><a href="/index.html?menuno=686">홈페이지 개선사항</a></li>
+-->
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=688">채용</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=688">교원초빙</a></li>
+										<li><a href="/index.html?menuno=689">직원채용</a></li>
+										<li><a href="/index.html?menuno=690">조교/기타채용</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=692">생활게시판</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=692">벼룩시장</a></li>
+										<li><a href="/index.html?menuno=693">취업·아르바이트</a></li>
+										<li><a href="/index.html?menuno=694">분실물센터</a></li>
+										<li><a href="/index.html?menuno=762">식단표</a></li>
+									</ul>
+								</li>
+								<li class="depth2_li"><a href="/index.html?menuno=2253">자료실</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=2253">학사자료실</a></li>
+									</ul>
+								</li>
+							</ul>
+						</div>
+					</li>
+					<li class="depth1_li"><a href="#">USW WEBZINE</a>
+						<div class="gnbmenu_wrap">
+							<div class="title">
+								<p class="en">THE UNIVERSITY OF SUWON</p>
+								<p style="line-height: 1.2;">USW WEBZINE</p>
+							</div>
+							<ul class="depth2">
+								<li class="depth2_li"><a href="/index.html?menuno=2016" class="only">USW NEWS</a></li>
+								<li class="depth2_li"><a href="/index.html?menuno=2017" class="only">언론속의 수원대</a></li>
+								<li class="depth2_li"><a href="/index.html?menuno=2018" class="only">USW PEOPLE</a></li>
+								<li class="depth2_li"><a href="/index.html?menuno=2862" class="only">USW VIDEO</a></li>
+								<li class="depth2_li"><a href="/index.html?menuno=3013" class="only">수원대학교 학보</a></li>
+								<li class="depth2_li"><a href="/index.html?menuno=3014" class="only">교수동정</a></li>
+<!---->
+								<li class="depth2_li"><a href="/index.html?menuno=3048" class="only">교육뉴스</a>
+									<ul class="depth3">
+										<li><a href="/index.html?menuno=3048">교육부 소식</a></li>
+										<li><a href="/index.html?menuno=3049">국내외 대학 소식</a></li>
+									</ul>
+								</li>
+<!---->
+								<!--<li class="depth2_li"><a href="/index.html?menuno=2019">뉴스레터</a></li> -->
+							</ul>
+						</div>
+					</li>
+					<li class="none_bg">
+						<div class="mobile_view">
+							<ul class="service_tab_menu02">
+								<li><a href="/index.html?menuno=2162" title="사용자별 주요서비스 바로가기">사용자별 주요서비스 바로가기</a></li>
+								<!--<li><a href="/index.html?menuno=2163" title="교직원">교직원</a></li>
+								<li><a href="/index.html?menuno=2164" title="예비수원인">예비수원인</a></li>
+								<li><a href="/index.html?menuno=2165" title="동문&방문객">동문&방문객</a></li>
+								<li><a href="/index.html?menuno=2166" title="주요서비스">주요서비스</a></li>-->
+								<li><a href="http://portal.suwon.ac.kr/enview/" title="포털 바로가기" target="_blank">포털 바로가기</a></li>
+								<li><a href="https://info.suwon.ac.kr/views/ihCor.jsp" title="코로나 자가진단" target="_blank">코로나 자가진단 바로가기</a></li>
+							</ul>
+						</div>
+					</li>
+				</ul>
+			</div>
+
+			<!--<div class="gnb_bg"></div>-->
+
+			<script>
+				function chk_submit(frmname){
+					var frm = $("form[name='"+frmname+"']");
+					var total_keyword = $("#search_krwd", frm).val();
+
+					if($.trim(total_keyword) == ""){
+						alert("검색어를 입력바랍니다.");
+						$("#search_krwd", frm).focus();
+						return false;
+					}
+				}
+			</script>
+
+			<div class="sch_wrap">
+				<button class="btn_sch">검색창 열기</button>
+				<div class="sch_form">
+					<form name="searchFrm" id="searchFrm" action="/index.html?menuno=2250" method="post" onsubmit="return chk_submit('searchFrm');">
+						<fieldset>
+							<legend>검색</legend>
+						
+							<span>
+								<label for="search_krwd" class="hide">검색</label>
+								<input type="search" name="keyword" id="search_krwd">
+							</span>
+
+							<input type="submit" class="submit" value="검색" title="검색"/>
+
+						</fieldset>
+					</form>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<!-- //header end -->
+
+
+<!-- 사용자별 주요서비스(퀵메뉴 숨김) start -->
+				<div class="section section_campus">
+					<div class="service_wrap">
+						<div class="service_menu_wrap">
+							<div id="menuBtn">
+								<ul class="service_tab_menu">
+									<!--
+                                    <li class="icon_quick2">
+										<label onClick="location.href='https://info.suwon.ac.kr/views/ihCor.jsp';">코로나<br>자가진단</label>
+									</li>
+                                    -->
+									<li class="icon_quick">
+										<label for="toggle">QUICK MENU</label><!--퀵메뉴 숨김-->
+										<input type="checkbox" id="toggle"/><!--퀵메뉴 숨김-->
+										<ul id="nav">
+
+											<li class="icon00"><a href="https://sugang.suwon.ac.kr/" title="수강신청" target="_blank">수강신청</a></li>
+											<!--<li class="icon00 long_t"><a href="https://info.suwon.ac.kr/views/ihPreUnivAppl.jsp" title="2023 예비대학 신청" target="_blank">2023<br>예비대학 신청</a></li>-->
+											<li class="icon01"><a href="/index.html?menuno=2162" title="재학생">재학생</a></li>
+											<li class="icon02"><a href="/index.html?menuno=2163" title="교직원">교직원</a></li>
+											<li class="icon03"><a href="/index.html?menuno=2164" title="예비수원인">예비수원인</a></li>
+											<li class="icon04"><a href="/index.html?menuno=2165" title="동문&방문객">동문&방문객</a></li>
+											<li class="icon05"><a href="/index.html?menuno=2166" title="주요서비스">주요서비스</a></li>
+											<li class="icon06"><a href="http://portal.suwon.ac.kr/enview/" title="포털 바로가기" target="_blank">포털</a></li>
+											<!--<li class="icon07"><a href="/index.html?menuno=2877" title="주요서비스">온라인강의</a></li>-->
+											<li><a href="#" id="mainconttop" class="container_top">TOP</a></li>
+										</ul>
+									</li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+<!-- 사용자별 주요서비스(퀵메뉴 숨김) end -->
+
+<!-- 구 사용자별 주요서비스(퀵메뉴 펼침) start -->
+<!--
+				<div class="section section_campus">
+					<div class="service_wrap">
+						<div class="service_menu_wrap">
+							<div id="menuBtn">
+								<ul class="service_tab_menu">
+									<li class="icon00">
+										<a href="https://sugang.suwon.ac.kr/" title="수강신청" target="_blank">수강신청</a>
+										<ul id="menuList" class="service_tab_menu">
+											<li class="icon01"><a href="/index.html?menuno=2162" title="재학생">재학생</a></li>
+											<li class="icon02"><a href="/index.html?menuno=2163" title="교직원">교직원</a></li>
+											<li class="icon03"><a href="/index.html?menuno=2164" title="예비수원인">예비수원인</a></li>
+											<li class="icon04"><a href="/index.html?menuno=2165" title="동문&방문객">동문&방문객</a></li>
+											<li class="icon05"><a href="/index.html?menuno=2166" title="주요서비스">주요서비스</a></li>
+											<li class="icon06"><a href="http://portal.suwon.ac.kr/enview/" title="포털 바로가기" target="_blank">포털 바로가기</a></li>
+											<li class="icon07"><a href="/index.html?menuno=2877" title="주요서비스">온라인강의</a></li>
+											<li><a href="#" id="mainconttop" class="container_top">TOP</a></li>
+										</ul>
+									</li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+-->
+<!-- 구 사용자별 주요서비스(퀵메뉴 펼침) start -->
+
+<!--<div id="maintext" style="display:inline-block"></div>-->
+<!-- breadcrumbs start -->
+		<div id="subconttop">
+			<div class="subconttop_inner">
+				<script type="text/javascript">
+
+function shareOn(){
+	$(".share").addClass("on");
+	$(".share_list").addClass("action");
+}
+
+function shareClose(){
+	$(".share").removeClass("on");
+	$(".share_list").removeClass("action");
+}
+
+</script>
+	<ul class="breadcrumbs">
+		<li class="home">홈</li>
+		<li class="depth1"> 수원광장 </li>
+				<li class="depth2"> 공지사항 </li>
+				<li class="depth3"> 통합공지</li>
+				</ul>
+	<div class="today">
+		<p class="">TODAY</p>
+		<p class="">2026.11.12</p>
+		<p class="week">
+		
+			THURSDAY
+			</p>
+	</div>
+	</div>
+</div>
+	
+	<!-- container start -->
+	<div id="container" class="container">
+			<div id="content" class="">
+				<!-- 서브타이틀 start -->
+				<div class="subtitle_wrap">
+				<h2>
+						 통합공지</h2><div class="utill">
+						<a href="javascript:shareOn();" class="share" title="공유하기.">공유하기</a>
+							<div class="share_list">
+								<p class="hide">공유하기 목록</p>
+								<ul>
+									<li><a href="javascript:void(0);" class="naver_share" id="naverShare" onclick="share();" title="네이버">네이버</a></li>
+										<script type="text/javascript">
+										function share() {
+									    	var url = encodeURI(encodeURIComponent(document.location.href));
+									    	var title = encodeURI("수원대학교");
+									    	var shareURL = "https://share.naver.com/web/shareView.nhn?url=" + url + "&title=" + title;
+									    	document.location = shareURL;
+									  	}
+										</script>
+									<li><a href="javascript:void(0);" class="link_share" id="linkShare" onclick="copyLink();" title="URL공유">URL공유</a></li>
+										<script type="text/javascript">
+										function is_ie(){
+											if(navigator.userAgent.toLowerCase().indexOf("chrome") != -1) return false;
+											if(navigator.userAgent.toLowerCase().indexOf("msie") != -1) return true;
+											if(navigator.userAgent.toLowerCase().indexOf("windows nt") != -1) return true;
+											return false;
+										}
+		
+										function copyLink(){
+											var str = document.location.href;
+											if(is_ie()){
+												window.clipboardData.setData("Text", str);
+												alert("복사되었습니다.");
+												return;
+											}
+											prompt("Ctrl+C를 눌러 복사하세요.", str);
+										}
+										</script>
+								</ul>
+								<span class="close" onclick="shareClose();">닫기</span>
+							</div>
+						<a href="javascript:void(0);" class="print" onclick="content_print();" title="출력">인쇄하기</a>						
+					</div>
+				</div>
+<!-- //breadcrumbs end -->
+<!-- //서브타이틀 end -->
+
+
+
+<form id="frontBoardVo" name="board" action="/index.html?menuno=674" method="post"><div class="adminWrap">
+    	<!-- 콘텐츠영역 start -->
+				<div class="subcont_wrap">
+					<!-- 콘텐츠 본문 start -->
+					<div class="subcont">
+						<div class="section">							
+							<div class="summary">
+									<p>공지사항은 학사, 행정, 기타에 관한 주요사항을 공지하는 곳입니다.</p>
+									<p>공지사항에 글을 올리려면 info@suwon.ac.kr로 메일(내용과 함께)을 주시기 바랍니다.</p>
+								</div>
+								<div class="board_sch">
+								<fieldset>
+									<legend>게시판 검색</legend>
+									<label class="hide" for="schopt">검색옵션</label>
+									 <select id="schopt" name="key" title="검색 옵션 선택">
+					                    <option value='bbstitle' >제목</option>
+					                    <option value='bbsusername' >작성자</option>
+					                    <option value='bbsconts' >내용</option>
+					                </select>
+					                <label for="keyword" class="hide">검색</label>
+									<input type="text" title="검색어입력"  name="keyword" id="keyword" value="" placeholder="검색어를 입력해 주세요">
+									<button type="submit" onclick="return submitForm(this,'list',1)">검색</button>
+								</fieldset>
+							</div>
+
+
+							<div class="board_top">
+								<div class="totalpage">
+									총 <span>13485</span>건(<span>1</span>페이지 / 10건)
+								</div>
+							</div>
+														
+							<ul class="board_basic_list">
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88542);" title='[지능형SW융합대학 컴퓨터학부] 제3회 수원대학교 자율주행경진대회 안내' class="ellipsis" >
+												[지능형SW융합대학 컴퓨터학부] 제3회 수원대학교 자율주행경진대회 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-12</span>
+											<span class="writer">홍보실</span>
+											<span class="hit">조회수:441</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88540);" title='2026 창업학 홍보데이에 초대합니다' class="ellipsis" >
+												2026 창업학 홍보데이에 초대합니다</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-11</span>
+											<span class="writer">경영공학대학 창업학 융복합전공</span>
+											<span class="hit">조회수:272</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88538);" title='2026 교직과정 이수신청서 및 교원자격 무시험검정원서 제출 안내' class="ellipsis" >
+												2026 교직과정 이수신청서 및 교원자격 무시험검정원서 제출 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-11</span>
+											<span class="writer">교무팀</span>
+											<span class="hit">조회수:109</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88537);" title='2026학년도 겨울 계절학기 안내' class="ellipsis" >
+												2026학년도 겨울 계절학기 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-11</span>
+											<span class="writer">교무팀</span>
+											<span class="hit">조회수:296</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88536);" title='[사회봉사센터] USW 온기나눔 연탄봉사활동 참가자 모집' class="ellipsis" >
+												[사회봉사센터] USW 온기나눔 연탄봉사활동 참가자 모집</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-11</span>
+											<span class="writer">사회봉사센터</span>
+											<span class="hit">조회수:231</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88535);" title='[사회봉사센터] USW 함께 걷는 플로깅데이 봉사활동 참가자 모집' class="ellipsis" >
+												[사회봉사센터] USW 함께 걷는 플로깅데이 봉사활동 참가자 모집</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-11</span>
+											<span class="writer">사회봉사센터</span>
+											<span class="hit">조회수:187</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88531);" title='본교 수변전실 전기작업으로 인한 부분 정전 안내' class="ellipsis" >
+												본교 수변전실 전기작업으로 인한 부분 정전 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-10</span>
+											<span class="writer">환경관리팀</span>
+											<span class="hit">조회수:167</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88517);" title='제5회 디지털역사콘텐츠개발대회 안내' class="ellipsis" >
+												제5회 디지털역사콘텐츠개발대회 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-03</span>
+											<span class="writer">디지털헤리티지전공</span>
+											<span class="hit">조회수:784</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88513);" title='[취업지원처/대학일자리플러스센터] 11월 뉴스레터' class="ellipsis" >
+												[취업지원처/대학일자리플러스센터] 11월 뉴스레터</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-02</span>
+											<span class="writer">취업지원처</span>
+											<span class="hit">조회수:496</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88508);" title='[사회봉사센터] 2026 USW 사회봉사활동 스토리 공모전' class="ellipsis" >
+												[사회봉사센터] 2026 USW 사회봉사활동 스토리 공모전</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-30</span>
+											<span class="writer">사회봉사센터</span>
+											<span class="hit">조회수:853</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88507);" title='[사회봉사센터] 2026 USW 사회봉사활동 콘텐츠 공모전' class="ellipsis" >
+												[사회봉사센터] 2026 USW 사회봉사활동 콘텐츠 공모전</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-30</span>
+											<span class="writer">사회봉사센터</span>
+											<span class="hit">조회수:762</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88506);" title='2026학년도 겨울 계절학기 경인지역 학점교류 안내' class="ellipsis" >
+												2026학년도 겨울 계절학기 경인지역 학점교류 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-30</span>
+											<span class="writer">교무팀</span>
+											<span class="hit">조회수:1211</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88503);" title='[EDISON 전공설계지원센터] 2026 EDISON 메이저페스타(MAJOR FESTA) 개막식 안내' class="ellipsis" >
+												[EDISON 전공설계지원센터] 2026 EDISON 메이저페스타(MAJOR FESTA) 개막식 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-29</span>
+											<span class="writer">EDISON 전공설계지원센터</span>
+											<span class="hit">조회수:872</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88502);" title='[교수학습개발센터] 생성형 AI 활용 학습수기 공모전' class="ellipsis" >
+												[교수학습개발센터] 생성형 AI 활용 학습수기 공모전</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-29</span>
+											<span class="writer">교수학습개발센터</span>
+											<span class="hit">조회수:819</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88501);" title='[EDISON 전공설계지원센터] 2026 메이저페스타(MAJOR FESTA) 웹앱 사용설명서' class="ellipsis" >
+												[EDISON 전공설계지원센터] 2026 메이저페스타(MAJOR FESTA) 웹앱 사용설명서</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-28</span>
+											<span class="writer">EDISON 전공설계지원센터</span>
+											<span class="hit">조회수:732</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88490);" title='[EDISON 전공설계지원센터] 2026 메이저페스타(MAJOR FESTA) 개최 안내' class="ellipsis" >
+												[EDISON 전공설계지원센터] 2026 메이저페스타(MAJOR FESTA) 개최 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-23</span>
+											<span class="writer">EDISON 전공설계지원센터</span>
+											<span class="hit">조회수:1554</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88488);" title='2026-2학기 전공배정/변경 신청 안내' class="ellipsis" >
+												2026-2학기 전공배정/변경 신청 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-23</span>
+											<span class="writer">학사지원팀</span>
+											<span class="hit">조회수:1692</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88476);" title='2026학년도 제15회 창업경진대회 개최 안내' class="ellipsis" >
+												2026학년도 제15회 창업경진대회 개최 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-21</span>
+											<span class="writer">고운창업지원센터</span>
+											<span class="hit">조회수:925</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88470);" title='[EDISON 전공설계지원센터] 2026 「전공썰.zip」 전공탐색 스토리 공모전 안내' class="ellipsis" >
+												[EDISON 전공설계지원센터] 2026 「전공썰.zip」 전공탐색 스토리 공모전 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-19</span>
+											<span class="writer">EDISON 전공설계지원센터</span>
+											<span class="hit">조회수:953</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88450);" title='제 29회 수원대학교 음악테크놀로지대학 2026 추계정기연주회' class="ellipsis" >
+												제 29회 수원대학교 음악테크놀로지대학 2026 추계정기연주회</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-10-02</span>
+											<span class="writer">음악테크놀로지대학</span>
+											<span class="hit">조회수:1634</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88420);" title='교내 신규 무선인터넷(USW_SECURE) 이용안내' class="ellipsis" >
+												교내 신규 무선인터넷(USW_SECURE) 이용안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-09-14</span>
+											<span class="writer">정보전산원</span>
+											<span class="hit">조회수:3970</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88393);" title='외국어 졸업 인증신청서 제출 안내' class="ellipsis" >
+												외국어 졸업 인증신청서 제출 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-09-03</span>
+											<span class="writer">학사지원팀</span>
+											<span class="hit">조회수:3054</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88381);" title='2026 신입생 하반기 어학 프로그램(가을+겨울학기) 안내' class="ellipsis" >
+												2026 신입생 하반기 어학 프로그램(가을+겨울학기) 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-08-31</span>
+											<span class="writer">국제어학원</span>
+											<span class="hit">조회수:2809</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88380);" title='2026 가을학기 S+LP 환급형 외국어 집중 10주 과정 안내' class="ellipsis" >
+												2026 가을학기 S+LP 환급형 외국어 집중 10주 과정 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-08-31</span>
+											<span class="writer">국제어학원</span>
+											<span class="hit">조회수:2548</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88361);" title='[교수학습개발센터] 2026학년도 2학기 학습지원 프로그램 신청 안내' class="ellipsis" >
+												[교수학습개발센터] 2026학년도 2학기 학습지원 프로그램 신청 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-08-25</span>
+											<span class="writer">교수학습개발센터</span>
+											<span class="hit">조회수:2704</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88353);" title='[학생 통학버스 모바일 탑승시스템 이용] 안내' class="ellipsis" >
+												[학생 통학버스 모바일 탑승시스템 이용] 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-08-20</span>
+											<span class="writer">학생지원팀</span>
+											<span class="hit">조회수:3049</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88352);" title='[2026학년도 2학기 학생 통학버스 운행] 안내' class="ellipsis" >
+												[2026학년도 2학기 학생 통학버스 운행] 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-08-20</span>
+											<span class="writer">학생지원팀</span>
+											<span class="hit">조회수:8169</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num"><span class="notice">
+														공지
+													</span></div>
+												<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88301);" title='2026학년도 2학기 경인지역 학점교류 안내' class="ellipsis" >
+												2026학년도 2학기 경인지역 학점교류 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-07-21</span>
+											<span class="writer">교무팀</span>
+											<span class="hit">조회수:4583</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num">
+											13457</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88541);" title='[미디어커뮤니케이션] 제34회 미디어커뮤니케이션학과 학술제 &#039;MEDIA WAVE&#039;' class="ellipsis" >
+												[미디어커뮤니케이션] 제34회 미디어커뮤니케이션학과 학술제 'MEDIA WAVE'</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-12</span>
+											<span class="writer">미디어커뮤니케이션학과</span>
+											<span class="hit">조회수:66</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num">
+											13456</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88539);" title='2026 열린교양 성황리 개최' class="ellipsis" >
+												2026 열린교양 성황리 개최</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-11</span>
+											<span class="writer">인성교양대학</span>
+											<span class="hit">조회수:146</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num">
+											13455</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88534);" title='[학생생활상담연구소] 마음 한 걸음(찾아가는 심리상담) 성료' class="ellipsis" >
+												[학생생활상담연구소] 마음 한 걸음(찾아가는 심리상담) 성료</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-10</span>
+											<span class="writer">학생생활상담연구소</span>
+											<span class="hit">조회수:172</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num">
+											13454</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88533);" title='2026학년도 영미언어문화전공 학술제 개최 안내' class="ellipsis" >
+												2026학년도 영미언어문화전공 학술제 개최 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-10</span>
+											<span class="writer">영미언어문화전공</span>
+											<span class="hit">조회수:355</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num">
+											13453</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88532);" title='[교수학습개발센터] 11월 오프라인 티칭 팁 세미나 신청 안내' class="ellipsis" >
+												[교수학습개발센터] 11월 오프라인 티칭 팁 세미나 신청 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-10</span>
+											<span class="writer">교수학습개발센터</span>
+											<span class="hit">조회수:148</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num">
+											13452</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88530);" title='[EDISON 전공설계지원센터] 11월호 뉴스레터' class="ellipsis" >
+												[EDISON 전공설계지원센터] 11월호 뉴스레터</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-09</span>
+											<span class="writer">EDISON 전공설계지원센터</span>
+											<span class="hit">조회수:222</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num">
+											13451</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88529);" title='[EDISON 전공설계지원센터] 메이저페스타 체험 수기 공모전 &lt;M:LOG&gt; 안내' class="ellipsis" >
+												[EDISON 전공설계지원센터] 메이저페스타 체험 수기 공모전 <M:LOG> 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-09</span>
+											<span class="writer">EDISON 전공설계지원센터</span>
+											<span class="hit">조회수:252</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num">
+											13450</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88528);" title='[영미언어문화전공] 2026 교내 영어 스피치 경진대회 안내' class="ellipsis" >
+												[영미언어문화전공] 2026 교내 영어 스피치 경진대회 안내</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-06</span>
+											<span class="writer">영미언어문화전공</span>
+											<span class="hit">조회수:518</span>
+										</p>
+									</div>
+									</li>
+							<li>								 
+									<div class="num">
+											13449</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88527);" title='[학생생활상담연구소] 2026 다문화·탈북학생 멘토링 농어촌 특별활동 겨울캠프 멘토 모집 (대학생·대학원 재학생)' class="ellipsis" >
+												[학생생활상담연구소] 2026 다문화·탈북학생 멘토링 농어촌 특별활동 겨울캠프 멘토 ...</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-06</span>
+											<span class="writer">학생생활상담연구소</span>
+											<span class="hit">조회수:489</span>
+										</p>
+									</div>
+									<div class="file"><span class="icon_boardfile">첨부파일</span></div>
+									</li>
+							<li>								 
+									<div class="num">
+											13448</div>
+										<div class="text">
+										<p class="subject">
+											<a href='javascript:void(0);' onclick="return submitForm(this,'view',88526);" title='[기능성바이오센터] PerkinElmer GC/MS 전문가 초청 특강 참여자 모집' class="ellipsis" >
+												[기능성바이오센터] PerkinElmer GC/MS 전문가 초청 특강 참여자 모집</a>
+										</p>
+										<p class="info">
+											<span class="date">2026-11-06</span>
+											<span class="writer">기능성바이오센터</span>
+											<span class="hit">조회수:431</span>
+										</p>
+									</div>
+									</li>
+							</ul>
+							  
+								<div class="board_paging">
+								<div class='board_paging'>
+    <a class='page first' href='#' title='처음으로 이동'>맨처음</a>
+    <a class='page prev' href='#'  title='이전 페이지로 이동'>이전</a>
+    <a href='#' title='현재 1 페이지' class='paging'>1</a>
+    <a href='#' title='2 페이지 이동' onclick="return submitForm(this,'list',2);">2</a>
+    <a href='#' title='3 페이지 이동' onclick="return submitForm(this,'list',3);">3</a>
+    <a href='#' title='4 페이지 이동' onclick="return submitForm(this,'list',4);">4</a>
+    <a href='#' title='5 페이지 이동' onclick="return submitForm(this,'list',5);">5</a>
+    <a href='#' title='6 페이지 이동' onclick="return submitForm(this,'list',6);">6</a>
+    <a href='#' title='7 페이지 이동' onclick="return submitForm(this,'list',7);">7</a>
+    <a href='#' title='8 페이지 이동' onclick="return submitForm(this,'list',8);">8</a>
+    <a href='#' title='9 페이지 이동' onclick="return submitForm(this,'list',9);">9</a>
+    <a href='#' title='10 페이지 이동' onclick="return submitForm(this,'list',10);">10</a>
+<a class='page next' href='#' title='다음페이지로 이동' onclick="return submitForm(this,'list',11);">다음</a><a class='page last' href='#' title='마지막 페이지로 이동' onclick="return submitForm(this,'list',1346);">맨뒤</a></div>
+<!--/paging-->
+<input type="hidden" name="ztag" value="rO0ABXQARTxjYWxsIHR5cGU9ImJvYXJkIiBubz0iNjY3IiBza2luPSJzdXdvbl9tYWluaHBfY29tbW9uX25vdGljZSI+PC9jYWxsPg=="/>
+								<input type="hidden" name="siteno" value="37"/>
+								<!-- <input type="hidden" name="cates" value="" /> -->
+								<input type="hidden" name="page" value="1"/>
+								<input type="hidden" name="boardno" value="667"/>
+								
+							</div>
+						</div>
+					</div>
+					<!-- //콘텐츠 본문 end -->
+				</div>
+				<!-- 콘텐츠영역 end -->
+	</div>
+	</form>
+
+		</div>
+		<a href="#" id="conttop" class="container_top">본문 상단으로</a>
+	</div>
+
+
+
+
+<!-- footer start -->
+		<div id="footer">
+			<!-- 관련 사이트 바로가기 start -->
+			<div class="f_link_wrap">
+				<dl class="f_link">
+					<dt>대학</dt>
+					<dd>
+						<ul>
+							<li class="w150">       <a href="https://cl.suwon.ac.kr" target="_blank">인성교양대학</a></li>
+							<li class="w180">       <a href="https://hss.suwon.ac.kr" target="_blank">인문사회융합대학</a></li>
+							<li class="w140">       <a href="https://eba.suwon.ac.kr" target="_blank">경영공학대학</a></li>
+							<li class="w120">       <a href="https://engineering.suwon.ac.kr" target="_blank">혁신공과대학</a></li>
+							<li class="w160">       <a href="https://ict.suwon.ac.kr" target="_blank">지능형SW융합대학</a></li>
+							<li class="w140">       <a href="https://health.suwon.ac.kr" target="_blank">라이프케어사이언스대학</a></li>
+							<li class="w150">       <a href="https://art.suwon.ac.kr" target="_blank">디자인앤아트대학</a></li>
+<!-------------------------------------->
+							<li class="w150 clear"><a href="https://music.suwon.ac.kr" target="_blank">음악테크놀로지대학</a></li>
+							<li class="w180">       <a href="https://cac.suwon.ac.kr" target="_blank">문화예술융합대학</a></li>
+							<li class="w140">       <a href="https://ic.suwon.ac.kr" target="_blank">글로벌인재대학</a></li>
+						</ul>
+					
+					</dd>
+				</dl>
+				<dl class="f_link">
+					<dt>대학원</dt>
+					<dd>
+						<ul>
+							<li class="w150">       <a href="https://graduate.suwon.ac.kr" target="_blank">일반대학원</a></li>
+							<li class="w180">       <a href="https://pubg.suwon.ac.kr" target="_blank">공공정책대학원</a></li>
+							<li class="w140">       <a href="https://edug.suwon.ac.kr" target="_blank">교육대학원</a></li>
+							<li class="w120">       <a href="https://busg.suwon.ac.kr" target="_blank">경영대학원</a></li>
+							<li class="w160">       <a href="https://indg.suwon.ac.kr" target="_blank">공학대학원</a></li>
+							<li class="w140">       <a href="https://socg.suwon.ac.kr" target="_blank">사회복지대학원</a></li>
+							<li class="w150">       <a href="https://hotg.suwon.ac.kr" target="_blank">호텔관광대학원</a></li>
+<!-------------------------------------->
+							<li class="w150 clear"><a href="https://desg.suwon.ac.kr" target="_blank">미술대학원</a></li>
+							<li class="w180">       <a href="https://musg.suwon.ac.kr" target="_blank">음악대학원</a></li>
+							<li class="w140">       <a href="https://empg.suwon.ac.kr" target="_blank">고용서비스대학원</a></li>
+							<li class="w120">       <a href="https://spog.suwon.ac.kr" target="_blank">스포츠과학대학원</a></li>
+							<li class="w160">       <a href="https://culg.suwon.ac.kr" target="_blank">문화예술대학원</a></li>
+							<li class="w140">       <a href="/index.html?menuno=2975" target="_blank">글로벌창업대학원</a></li>
+						</ul>
+					</dd>
+				</dl>
+				<dl class="f_link">
+					<dt>교내기관</dt>
+					<dd>
+						<ul>
+							<li class="w150">       <a href="https://ctl.suwon.ac.kr/" target="_blank">교수학습개발센터</a></li>
+							<li class="w180">       <a href="https://blog.naver.com/uswlanglab" target="_blank">국제어학원</a></li>
+							<li class="w140">       <a href="https://oia.suwon.ac.kr/" target="_blank">국제협력처</a></li>
+							<li class="w120">       <a href="https://swudorm.suwon.ac.kr/" target="_blank">기숙사</a></li>
+							<li class="w160">       <a href="https://museum.suwon.ac.kr/" target="_blank">박물관</a></li>
+							<li class="w140">       <a href="https://nkeri.suwon.ac.kr/" target="_blank">북한경제연구소</a></li>
+							<li class="w150">       <a href="https://service.suwon.ac.kr" target="_blank">사회봉사센터</a></li>
+<!-------------------------------------->
+							<li class="w150 clear"><a href="https://counseling.suwon.ac.kr/" target="_blank">아동가족상담연구센터</a></li>
+							<li class="w180">       <a href="https://isc.suwon.ac.kr/" target="_blank">외국인유학생지원센터</a></li>
+							<li class="w140">       <a href="https://blog.naver.com/swu2298180/" target="_blank">음악영재아카데미</a></li>
+							<li class="w120">       <a href="https://ipsi.suwon.ac.kr/" target="_blank">입학처</a></li>
+							<li class="w160">       <a href="https://ici.suwon.ac.kr" target="_blank">정보전산원</a></li>
+							<li class="w140">       <a href="https://lib.suwon.ac.kr/portal-sso" target="_blank">중앙도서관</a></li>
+							<li class="w150">       <a href="https://wow.suwon.ac.kr/" target="_blank">창업지원단</a></li>
+<!-------------------------------------->					
+							<li class="w150 clear"><a href="https://maker.suwon.ac.kr" target="_blank">크리에이티브 메이커스센터</a></li>
+							<li class="w180">       <a href="/index.html?menuno=3021">클라우드혁신센터</a></li>
+							<li class="w140">       <a href="https://cced.suwon.ac.kr/" target="_blank">미래융합교육원</a></li>
+							<li class="w120">       <a href="https://www.facebook.com/158Rotc/" target="_blank">학군단</a></li>
+							<li class="w160">       <a href="https://coun.suwon.ac.kr/" target="_blank">학생생활상담연구소</a></li>
+							<li class="w140">       <a href="https://koredu.suwon.ac.kr/" target="_blank">글로벌언어교육원</a></li>
+							<li class="w150">       <a href="https://uswsafety.suwon.ac.kr/" target="_blank">환경안전원</a></li>
+<!-------------------------------------->
+							<li class="w150 clear">       <a href="https://dsml.suwon.ac.kr/" target="_blank">DS&ML센터</a></li> 
+							<li class="w180">       <a href="https://wowmakers.suwon.ac.kr/" target="_blank">WoW! Makers</a></li>
+							<li class="w140">       <a href="https://career.suwon.ac.kr/" target="_blank">취업지원처</a></li>
+							<li class="w120">       <a href="https://www.suwon.ac.kr/index.html?menuno=749" target="_blank">인권센터</a></li>
+							<li class="w160"><a href="https://isedu.suwon.ac.kr/ " target="_blank">현장실습지원센터</a></li>
+							<li class="w160"><a href="https://www.suwon.ac.kr/index.html?menuno=3121" target="_blank">재해구호전문인력양성센터</a></li>
+<!-------------------------------------->
+                       <li class="w150 clear"><a href="https://edison.suwon.ac.kr/" target="_blank">전공설계지원센터</a></li>
+							<li class="w180">       <a href="https://inno.suwon.ac.kr/" target="_blank">대학혁신지원사업단</a></li>
+							<li class="w140">       <a href="https://anchor.suwon.ac.kr/" target="_blank">앵커사업단</a></li>
+						</ul>
+					</dd>
+				</dl>
+
+				<dl class="f_link">
+					<dt>산학협력단</dt>
+					<dd>
+						<ul>
+							<li class="w150 clear"><a href="https://iuc.suwon.ac.kr/" target="_blank">산학협력단</a></li>
+							<li class="w180">       <a href="https://3dcenter.suwon.ac.kr" target="_blank">3차원대형부품융합계측지원센터</a></li>
+							<li class="w140">       <a href="https://greencar.suwon.ac.kr" target="_blank">그린카시험연구원</a></li>
+							<li class="w120">       <a href="https://bio.suwon.ac.kr/" target="_blank">기능성바이오센터</a></li>
+							<li class="w160">       <a href="https://bs.suwon.ac.kr/" target="_blank">뷰티사이언스연구센터</a></li>
+							<li class="w140">       <a href="https://cama.suwon.ac.kr/" target="_blank">신소재융합기기분석센터</a></li>
+							<li class="w150">       <a href="https://www.ticem.re.kr/" target="_blank">반도체기술혁신센터(SeTIC)</a></li>
+<!--------------------------------->
+							<li class="w150 clear"><a href="https://sanhak.suwon.ac.kr/" target="_blank">중소기업산학협력센터</a></li>
+							<li class="w180">       <a href="https://www.hwaseongkids.co.kr/" target="_blank">화성시 어린이·사회복지급식관리지원센터</a></li>
+							<li class="w140">       <a href="https://www.hsicare.or.kr/" target="_blank">화성시육아종합지원센터</a></li>
+							<li class="w120">       <a href="https://dfc.suwon.ac.kr" target="_blank">DFC센터</a></li>
+							<li class="w160">       <a href="https://grrc.suwon.ac.kr/" target="_blank">U-City 보안감시기술혁신센터</a></li>
+							<li class="w140">       <a href="https://vrarmrcenter.suwon.ac.kr/" target="_blank">VR/AR/MR센터</a></li>
+							<li class="w150">       <a href="https://wise.suwon.ac.kr/" target="_blank">Wise센터</a></li>
+						</ul>
+					</dd>
+				</dl>
+
+
+
+
+			</div>
+			<!-- //관련 사이트 바로가기 end -->
+			
+			<!-- 하단메뉴 start -->
+			<div class="f_menu_wrap">
+				<ul class="f_menu">
+					<li><a href="/index.html?menuno=1954" target="_blank">대학정보공시</a></li>
+					<li><a href="/index.html?menuno=1955" target="_blank">개인정보처리방침</a></li>
+					<li><a href="/index.html?menuno=1928" target="_blank">개인정보제공공시</a></li>
+					<li><a href="/index.html?menuno=1963" onclick="window.open(this.href, 'email','width=496,height=291');return false;" target="_blank" >이메일무단수집거부</a></li>
+					<li><a href="/index.html?menuno=1964" target="_blank">정보보호</a></li>
+					<!-- <li><a href="/index.html?menuno=1965" target="_blank">사이트맵</a></li> -->
+					<!-- <li class="mobile"><a href="#">PC버전</a></li> -->
+				</ul>
+			</div>
+			<!-- //하단메뉴 end -->
+
+			<!-- copyright start -->
+			<div class="copy">
+				<div class="logo"><img src="/usr/images/suwon/f_logo.png" alt="수원대학교 로고" title="수원대학교 로고"/></div>
+				<div class="txt">
+					<p>18323 경기도 화성시 효행구 봉담읍 와우안길 17 ㅣ 대표전화 031-220-2114</p>
+					<p>Copyright (C) THE UNIVERSITY OF SUWON. All rights reserved.</p>
+				</div>
+				<div class="sns">
+					<ul>
+						<li class="n_blog"><a title="수원대학교 블로그" href="https://blog.naver.com/usw1982" target="_blank">수원대학교 블로그</a></li>
+						<li class="facebook"><a title="수원대학교 페이스북" href="https://www.facebook.com/SuwonUniv/" target="_blank">수원대학교 페이스북</a></li>
+						<li class="instagram"><a title="수원대학교 인스타그램" href="https://www.instagram.com/usw1982/" target="_blank">수원대학교 인스타그램</a></li>
+						<li class="youtube"><a title="수원대학교 유튜브" href="https://www.youtube.com/channel/UC4JfyRGKu5AfBjvaFMCj3cg" target="_blank">수원대학교 유튜브</a></li>
+					</ul>
+				</div><!--//sns-->
+				<div class="wa">
+					<a title="웹 접근성 우수사이트 인증마크" href="http://wa.or.kr/board/list.asp?search=title&SearchString=%BC%F6%BF%F8&BoardID=0006" target="_blank"><img src="/usr/file/wa_ver2.png" alt="(사)한국장애인단체총연합회 한국웹접근성인증평가원 웹 접근성 우수사이트 인증마크(WA인증마크)"  width="70" /></a>
+				</div>
+			</div>
+			<!-- //copyright end -->
+		</div>
+		<!-- //footer end -->
+		<div class="dim"></div>
+	</div>
+
+</body>
+</html>
+
