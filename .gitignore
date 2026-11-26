@@ -1,0 +1,11 @@
+﻿venv/
+.venv/
+.vscode/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite3
+backend/uploads/*
+!backend/uploads/.gitkeep
+debug_detail_*.html
+.env
