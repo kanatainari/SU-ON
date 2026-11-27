@@ -1,0 +1,34 @@
+.certificate-dialog {
+  width: min(570px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid #e3e8ef;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  color: #142D4E;
+  color-scheme: light;
+  font: inherit;
+}
+
+.certificate-dialog[open] { display: flex; flex-direction: column; }
+.certificate-dialog::backdrop { background: #142d4e66; }
+
+.certificate-dialog-header { padding: 18px 22px 0; }
+.certificate-dialog-header button { float: right; margin-left: 10px; }
+.certificate-dialog-header h2 { margin: 0; font-size: 21px; line-height: 1.45; }
+
+.certificate-dialog-content { min-height: 0; overflow: auto; padding: 0 22px 22px; }
+.certificate-dialog-content h3 { margin: 0 0 5px; font-size: 14px; }
+.certificate-dialog-content p { margin: 0; }
+.certificate-dialog-content hr { margin: 14px 0; border: 0; border-top: 1px solid #e3e8ef; }
+.certificate-dialog-content section + section { margin-top: 15px; }
+.certificate-dialog-content .certificate-english { margin-top: 4px; }
+.certificate-dialog-content .certificate-meta { margin-top: 5px; color: #52647a; font-size: 12px; }
+
+.certificate-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.certificate-tags li { padding: 3px 8px; border-radius: 7px; background: #edf2f8; font-size: 12px; }
+
+.certificate-recommendation { padding: 10px 12px; border-left: 3px solid #FFD447; border-radius: 8px; background: #fff5d1; }
+.certificate-recommendation small { font-size: 11px; color: #52647a; }
