@@ -39,6 +39,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(String(20), unique=True, index=True, nullable=False)
+    major = Column(String(50), default="컴퓨터공학과", nullable=False)
     grade = Column(String(20), default="3학년", nullable=False)
     career = Column(String(100), default="프론트엔드 개발자", nullable=False)
     keywords = Column(Text, default="[]", nullable=False)  # JSON 배열 문자열로 저장
@@ -107,9 +108,11 @@ class MajorGuide(Base):
 
 Base.metadata.create_all(bind=engine)
 
-# 기존 DB 마이그레이션 (grade, career, keywords 컬럼 자동 추가)
+# 기존 DB 마이그레이션 (major, grade, career, keywords 컬럼 자동 추가)
 with engine.begin() as conn:
     cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(users)").fetchall()]
+    if "major" not in cols:
+        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN major VARCHAR(50) NOT NULL DEFAULT '컴퓨터공학과'")
     if "grade" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN grade VARCHAR(20) NOT NULL DEFAULT '3학년'")
     if "career" not in cols:
@@ -126,6 +129,7 @@ class LoginRequest(BaseModel):
 class UserResponse(BaseModel):
     id: int
     student_id: str
+    major: str
     grade: str
     career: str
     keywords: list[str]
@@ -142,6 +146,7 @@ class CareerUpdateRequest(BaseModel):
 
 
 class ProfileUpdateRequest(BaseModel):
+    major: Optional[str] = Field(None, min_length=1, max_length=50, examples=["컴퓨터공학과"])
     grade: Optional[str] = Field(None, min_length=1, max_length=20, examples=["3학년"])
     career: Optional[str] = Field(None, min_length=1, max_length=100, examples=["백엔드 개발자"])
     keywords: Optional[list[str]] = Field(None, examples=[["IT · 개발", "공모전", "멘토링"]])
@@ -207,7 +212,7 @@ class GuideMediaResponse(BaseModel):
 
 
 # 4. FastAPI 앱 및 CORS / 정적 파일 설정
-app = FastAPI(title="SU:ON Backend API", version="1.1.0")
+app = FastAPI(title="SU:ON Backend API", version="1.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -261,6 +266,7 @@ def serialize_user(user: User) -> UserResponse:
     return UserResponse(
         id=user.id,
         student_id=user.student_id,
+        major=user.major,
         grade=user.grade,
         career=user.career,
         keywords=kw_list,
@@ -296,7 +302,7 @@ def root():
     return {"status": "ok", "message": "SU:ON 백엔드 서버가 정상 실행 중입니다. /docs 에서 API를 테스트하세요."}
 
 
-# --- 인증 & 마이페이지 프로필 (학년, 관심 진로, 키워드) ---
+# --- 인증 & 마이페이지 프로필 (학과, 학년, 관심 진로, 키워드) ---
 @app.post("/api/v1/auth/login", response_model=LoginResponse)
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     student_id = req.student_id.strip()
@@ -325,6 +331,12 @@ def update_my_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if req.major is not None:
+        major = req.major.strip()
+        if not major:
+            raise HTTPException(status_code=400, detail="학과를 입력해 주세요.")
+        current_user.major = major
+
     if req.grade is not None:
         grade = req.grade.strip()
         if not grade:
