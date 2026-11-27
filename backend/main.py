@@ -601,34 +601,73 @@ def delete_record_file(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-# --- 전공 가이드북 (운영자 등록 이미지 조회 전용) ---
+# --- 공개 전공 가이드북 및 운영자 등록 이미지 조회 ---
+PUBLISHED_GUIDES = {
+    "cs": ("컴퓨터공학과", "COMPUTER SCIENCE"),
+    "ai-data-science": ("AI데이터과학부", "AI DATA SCIENCE"),
+    "information-security": ("정보보안", "INFORMATION SECURITY"),
+    "security-management": ("보안관리", "SECURITY MANAGEMENT"),
+    "child-family-welfare": ("아동가족복지학과", "CHILD AND FAMILY WELFARE"),
+    "clothing-textiles": ("의류학과", "CLOTHING AND TEXTILES"),
+    "food-nutrition": ("식품영양학과", "FOOD AND NUTRITION"),
+    "korean-language-culture": ("한국언어문화", "KOREAN LANGUAGE AND CULTURE"),
+    "english-language-culture": ("영미언어문화", "ENGLISH LANGUAGE AND CULTURE"),
+    "japanese-language-culture": ("일본언어문화", "JAPANESE LANGUAGE AND CULTURE"),
+    "chinese-language-culture": ("중국언어문화", "CHINESE LANGUAGE AND CULTURE"),
+    "russian-language-culture": ("러시아언어문화", "RUSSIAN LANGUAGE AND CULTURE"),
+    "law": ("법학", "LAW"),
+    "public-administration": ("행정학", "PUBLIC ADMINISTRATION"),
+    "media-communication": ("미디어커뮤니케이션", "MEDIA COMMUNICATION"),
+    "digital-heritage": ("디지털헤리티지", "DIGITAL HERITAGE"),
+    "fire-administration": ("소방행정", "FIRE ADMINISTRATION"),
+    "economics-finance": ("경제금융", "ECONOMICS AND FINANCE"),
+    "business-administration": ("경영", "BUSINESS ADMINISTRATION"),
+    "global-business": ("글로벌비즈니스", "GLOBAL BUSINESS"),
+    "accounting": ("회계", "ACCOUNTING"),
+    "hospitality-tourism-foodservice": ("호텔관광외식", "HOSPITALITY, TOURISM AND FOODSERVICE"),
+    "bioengineering": ("바이오공학과", "BIOENGINEERING"),
+    "civil-environmental-engineering": ("건설환경공학", "CIVIL AND ENVIRONMENTAL ENGINEERING"),
+    "environmental-energy-engineering": ("환경에너지공학", "ENVIRONMENTAL AND ENERGY ENGINEERING"),
+    "architecture": ("건축학", "ARCHITECTURE"),
+    "urban-real-estate": ("도시부동산학", "URBAN STUDIES AND REAL ESTATE"),
+    "mechanical-engineering": ("기계공학부", "MECHANICAL ENGINEERING"),
+    "semiconductor-engineering": ("반도체공학과", "SEMICONDUCTOR ENGINEERING"),
+    "electrical-engineering": ("전기공학", "ELECTRICAL ENGINEERING"),
+    "electronics-engineering": ("전자공학", "ELECTRONICS ENGINEERING"),
+    "information-communications-engineering": ("정보통신공학", "INFORMATION AND COMMUNICATIONS ENGINEERING"),
+    "materials-science-engineering": ("신소재공학", "MATERIALS SCIENCE AND ENGINEERING"),
+    "chemical-engineering": ("화학공학", "CHEMICAL ENGINEERING"),
+}
+
+
 @app.get("/api/v1/guides", response_model=list[GuideMediaResponse])
 def list_guides(q: Optional[str] = Query(None), db: Session = Depends(get_db)):
-    guides_map: dict[str, GuideMediaResponse] = {}
+    guides_map = {
+        guide_id: GuideMediaResponse(id=guide_id, name=name, en=en)
+        for guide_id, (name, en) in PUBLISHED_GUIDES.items()
+    }
 
-    for row in db.query(MajorGuide).all():
-        guides_map[row.guide_id] = GuideMediaResponse(
-            id=row.guide_id,
-            name=row.name,
-            en=row.en,
-            image=f"http://localhost:8000/uploads/{row.cover_path}" if row.cover_path else None,
-            detailImage=f"http://localhost:8000/uploads/{row.detail_path}" if row.detail_path else None,
-        )
+    for row in db.query(MajorGuide).filter(MajorGuide.guide_id.in_(PUBLISHED_GUIDES)):
+        entry = guides_map[row.guide_id]
+        if row.cover_path:
+            entry.image = f"http://localhost:8000/uploads/{row.cover_path}"
+        if row.detail_path:
+            entry.detailImage = f"http://localhost:8000/uploads/{row.detail_path}"
 
     for file_path in sorted(GUIDE_UPLOAD_DIR.iterdir()):
         if not file_path.is_file() or file_path.suffix.lower() not in ALLOWED_GUIDE_EXTS:
             continue
-        stem = file_path.stem
-        if stem.endswith("_cover"):
-            gid = stem[:-6]
-            entry = guides_map.setdefault(gid, GuideMediaResponse(id=gid))
+        guide_id, _, kind = file_path.stem.rpartition("_")
+        entry = guides_map.get(guide_id)
+        if entry is None:
+            continue
+        if kind == "cover":
             entry.image = f"http://localhost:8000/uploads/guides/{file_path.name}"
-        elif stem.endswith("_detail"):
-            gid = stem[:-7]
-            entry = guides_map.setdefault(gid, GuideMediaResponse(id=gid))
+        elif kind == "detail":
             entry.detailImage = f"http://localhost:8000/uploads/guides/{file_path.name}"
 
     results = list(guides_map.values())
     if q and q.strip():
         kw = q.strip().lower()
         results = [r for r in results if kw in r.id.lower() or kw in r.name.lower() or kw in r.en.lower()]
+    return results

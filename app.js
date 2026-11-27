@@ -1,7 +1,8 @@
 /* SU:ON — Full-stack integrated client (Auth, Program States, Career Popover, Todos, Records & Files, Guides). */
 (() => {
  'use strict';
- const D=window.SuonData, $=s=>document.querySelector(s), KEY='suon.prototype.v1', CAREER_KEY='suon.guest.career';
+ const D=window.SuonData, $=s=>document.querySelector(s), KEY='suon.prototype.v1';
+ const { getAuth, CAREER_KEY } = window.SuonAuth;
  const API_BASE='http://localhost:8000/api/v1';
  const clone=o=>JSON.parse(JSON.stringify(o));
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -29,20 +30,6 @@
  const getProgram=id=>D.programs.find(p=>p.id===Number(id));
  const has=(key,id)=>state[key].includes(Number(id));
  const isRoadmapAvailable=p=>has('applied',p.id)&&(!p.hasExactProgramPeriod||p.start<=today);
-
- function getGuestCareer(){
-   try { return localStorage.getItem(CAREER_KEY) || '프론트엔드 개발자'; } catch { return '프론트엔드 개발자'; }
- }
-
- function getAuth(){
-   const token = sessionStorage.getItem('suon_token') || '';
-   return {
-     token,
-     studentId: sessionStorage.getItem('suon_student_id') || '',
-     name: sessionStorage.getItem('suon_display_name') || '',
-     career: token ? (sessionStorage.getItem('suon_career') || '프론트엔드 개발자') : getGuestCareer()
-   };
- }
 
  function syncAuthUI(){
    const auth = getAuth();
@@ -241,8 +228,8 @@
    return heading('MY SCHEDULE','캘린더','프로그램 일정과 작은 할 일, 놓치지 않도록 한눈에 모았어요.')+`<div class="calendar-layout"><section class="panel big-calendar" aria-label="월간 캘린더"><div class="calendar-toolbar">${monthNav(calendarMonth,'calendar')}<div class="calendar-controls"><label><input type="checkbox" id="show-liked" ${showLiked?'checked':''}>찜한 프로그램도 표시</label><button class="secondary-button" data-action="calendar-today">오늘</button></div></div><div class="big-weekdays">${weekdays.map(w=>`<span>${w}</span>`).join('')}</div><div class="big-days">${cells}</div><div class="calendar-key"><span>신청 완료 프로그램</span><span>| 찜한 프로그램</span><span>· 개인 할 일</span></div></section><aside class="panel month-todos" id="month-todos"><div class="panel-title"><h2>${calendarMonth.getMonth()+1}월의 리마인더 <span class="count">${monthTodos.filter(t=>!t.done).length}</span></h2>${icon('bell')}</div><span class="subtle">이번 달에 해야 할 일들을 모았어요.</span><div class="selection-label">선택한 날짜 · ${full(selectedDay)} <button class="text-button" data-action="add-todo" data-date="${selectedDay}">＋ 추가</button></div>${todoRows(monthTodos,true)}<button class="add-todo" data-action="add-todo" data-date="${selectedDay}">＋ 새로운 할 일 추가</button></aside></div>`;
  }
  function guideCover(g){return g.image?`<img class="cover-image" src="${esc(g.image)}" alt="${g.name} 가이드북 표지">`:`<div class="guide-cover ${g.color}">${g.id==='cs'?'<span class="major-pill">나의 전공</span>':''}<small>SU:ON<br>MAJOR GUIDEBOOK</small><span class="guide-symbol" aria-hidden="true">${g.mark}</span><strong>${g.name}<span class="cover-footer">${g.en}</span></strong></div>`;}
- function guideCards(){const q=guideQuery.trim().toLowerCase();const userName=getAuth().name||'수온';const items=allGuides?D.guides.filter(g=>`${g.name} ${g.en}`.toLowerCase().includes(q)):D.guides.slice(0,5);return items.length?items.map(g=>`<article class="guide-card">${guideCover(g)}<div class="guide-meta"><div><h3>${g.name}</h3><p>${g.id==='cs'?`${esc(userName)}님의 전공 가이드북`:'전공별 진로와 추천 활동'}</p></div><button data-action="guide" data-id="${g.id}">가이드북 보기 ↗</button></div></article>`).join(''):empty('검색한 전공을 찾지 못했어요','전공명이나 영문 이름으로 다시 검색해 보세요.');}
- function guides(){return heading('MAJOR GUIDEBOOK','전공 가이드북','전공의 이해부터 진로 탐색까지, 나에게 필요한 방향을 찾아보세요.')+`<div class="guide-intro"><div><h2>${allGuides?'전체 전공 둘러보기':'전공에서 시작하는 나의 가능성'}</h2><p>나의 전공을 먼저, 다양한 전공의 이야기도 함께 만나보세요.</p></div>${allGuides?'<button class="secondary-button" data-action="less-guides">추천 가이드북</button>':''}</div>${allGuides?`<form class="search-box guide-search" id="guide-search-form">${icon('search')}<input type="search" id="guide-search" aria-label="전공 검색" placeholder="전공명을 검색해 보세요" value="${esc(guideQuery)}"><button class="primary-button">검색</button></form>`:''}<p class="info-note">운영자가 등록한 전공별 가이드북 표지 및 상세 안내 자료입니다.</p><div class="guide-grid" id="guide-results" aria-live="polite">${guideCards()}</div>${!allGuides?`<div class="more-guides"><button class="secondary-button" data-action="more-guides">전체 가이드북 더보기 <span class="count">${D.guides.length}</span> ↓</button></div>`:''}`;}
+ function guideCards(){const q=guideQuery.trim().toLowerCase();const userName=getAuth().name||'수온';const items=(allGuides||D.guides.length<=5)?D.guides.filter(g=>`${g.name} ${g.en}`.toLowerCase().includes(q)):D.guides.slice(0,5);return items.length?items.map(g=>`<article class="guide-card">${guideCover(g)}<div class="guide-meta"><div><h3>${g.name}</h3><p>${g.id==='cs'?`${esc(userName)}님의 전공 가이드북`:'전공별 진로와 추천 활동'}</p></div><button data-action="guide" data-id="${g.id}">가이드북 보기 ↗</button></div></article>`).join(''):empty('검색한 전공을 찾지 못했어요','전공명이나 영문 이름으로 다시 검색해 보세요.');}
+ function guides(){const hasMore=D.guides.length>5;return heading('MAJOR GUIDEBOOK','전공 가이드북','전공의 이해부터 진로 탐색까지, 나에게 필요한 방향을 찾아보세요.')+`<div class="guide-intro"><div><h2>${allGuides?'전체 전공 둘러보기':'전공에서 시작하는 나의 가능성'}</h2><p>나의 전공을 먼저, 다양한 전공의 이야기도 함께 만나보세요.</p></div>${allGuides?'<button class="secondary-button" data-action="less-guides">추천 가이드북</button>':''}</div>${(allGuides||!hasMore)?`<form class="search-box guide-search" id="guide-search-form">${icon('search')}<input type="search" id="guide-search" aria-label="전공 검색" placeholder="전공명을 검색해 보세요" value="${esc(guideQuery)}"><button class="primary-button">검색</button></form>`:''}<p class="info-note">전공별 교육과정, 진로 로드맵 및 관련 자격증 정보를 확인해 보세요.</p><div class="guide-grid" id="guide-results" aria-live="polite">${guideCards()}</div>${hasMore&&!allGuides?`<div class="more-guides"><button class="secondary-button" data-action="more-guides">전체 가이드북 더보기 <span class="count">${D.guides.length}</span> ↓</button></div>`:''}`;}
  const roadPrograms=()=>D.programs.filter(isRoadmapAvailable).sort((a,b)=>{
    if (a.hasExactProgramPeriod !== b.hasExactProgramPeriod) return a.hasExactProgramPeriod ? -1 : 1;
    return a.start.localeCompare(b.start) || a.id - b.id;
@@ -496,7 +483,11 @@
    else if(a==='close-modal')closeModal();
    else if(a==='more-guides'){allGuides=true;guideQuery='';render();}
    else if(a==='less-guides'){allGuides=false;guideQuery='';render();}
-   else if(a==='guide')guideDetail(id);
+   else if(a==='guide'){
+     const guide=D.guides.find(g=>g.id===id);
+     if(guide?.pageUrl) location.assign(guide.pageUrl);
+     else guideDetail(id);
+   }
    else if(a==='guide-programs'){const g=D.guides.find(g=>g.id===id);selectedKeywords=[...g.tags];orMode=true;query='';closeModal(true);location.hash='home';if(page==='home')render();}
    else if(a==='only-stars'){onlyStars=!onlyStars;render();}
    else if(a==='star'){saveDraft();await toggle('stars',id);refreshState();}
