@@ -12,6 +12,7 @@
      token,
      studentId: sessionStorage.getItem('suon_student_id') || '',
      name: sessionStorage.getItem('suon_display_name') || '',
+     major: token ? (sessionStorage.getItem('suon_major') || '') : '',
      career: token ? (sessionStorage.getItem('suon_career') || '프론트엔드 개발자') : getGuestCareer()
    };
  }
