@@ -39,7 +39,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(String(20), unique=True, index=True, nullable=False)
-    major = Column(String(50), default="컴퓨터공학과", nullable=False)
+    major = Column(String(50), default="", nullable=False)
     grade = Column(String(20), default="3학년", nullable=False)
     career = Column(String(100), default="프론트엔드 개발자", nullable=False)
     keywords = Column(Text, default="[]", nullable=False)  # JSON 배열 문자열로 저장
@@ -112,7 +112,7 @@ Base.metadata.create_all(bind=engine)
 with engine.begin() as conn:
     cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(users)").fetchall()]
     if "major" not in cols:
-        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN major VARCHAR(50) NOT NULL DEFAULT '컴퓨터공학과'")
+        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN major VARCHAR(50) NOT NULL DEFAULT ''")
     if "grade" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN grade VARCHAR(20) NOT NULL DEFAULT '3학년'")
     if "career" not in cols:
@@ -266,7 +266,7 @@ def serialize_user(user: User) -> UserResponse:
     return UserResponse(
         id=user.id,
         student_id=user.student_id,
-        major=user.major,
+        major={"cs": "컴퓨터공학과", "컴퓨터공학과": ""}.get(user.major, user.major),
         grade=user.grade,
         career=user.career,
         keywords=kw_list,
@@ -335,7 +335,8 @@ def update_my_profile(
         major = req.major.strip()
         if not major:
             raise HTTPException(status_code=400, detail="학과를 입력해 주세요.")
-        current_user.major = major
+        # The old default and an explicit Computer Science selection need distinct stored values.
+        current_user.major = "cs" if major == "컴퓨터공학과" else major
 
     if req.grade is not None:
         grade = req.grade.strip()
