@@ -2,17 +2,22 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 import json
+import os
 import uuid
 import jwt
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 # 1. 기본 설정
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
 SECRET_KEY = "suon-secret-key-change-in-production"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
@@ -21,14 +26,18 @@ MAX_FILE_SIZE = 10 * 1024 * 1024       # 파일당 최대 10MB
 MAX_TOTAL_FILE_SIZE = 40 * 1024 * 1024 # 사용자당 전체 최대 40MB
 ALLOWED_GUIDE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 
-BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE_DIR / "uploads"
 GUIDE_UPLOAD_DIR = UPLOAD_DIR / "guides"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 GUIDE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-SQLALCHEMY_DATABASE_URL = f"sqlite:///{BASE_DIR / 'suon.db'}"
-engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
+# .env에 DATABASE_URL이 있으면 클라우드 PostgreSQL(Supabase) 사용, 없으면 로컬 SQLite 사용
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'suon.db'}")
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -109,9 +118,10 @@ class MajorGuide(Base):
 
 Base.metadata.create_all(bind=engine)
 
-# 기존 DB 마이그레이션 (password, major, grade, career, keywords 컬럼 자동 추가)
+# 기존 DB 마이그레이션 (SQLite & PostgreSQL 공통 지원)
+inspector = inspect(engine)
+cols = [col["name"] for col in inspector.get_columns("users")]
 with engine.begin() as conn:
-    cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(users)").fetchall()]
     if "password" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN password VARCHAR(200) NOT NULL DEFAULT ''")
     if "major" not in cols:
