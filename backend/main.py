@@ -39,6 +39,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(String(20), unique=True, index=True, nullable=False)
+    password = Column(String(200), default="", nullable=False)
     major = Column(String(50), default="", nullable=False)
     grade = Column(String(20), default="3학년", nullable=False)
     career = Column(String(100), default="프론트엔드 개발자", nullable=False)
@@ -108,9 +109,11 @@ class MajorGuide(Base):
 
 Base.metadata.create_all(bind=engine)
 
-# 기존 DB 마이그레이션 (major, grade, career, keywords 컬럼 자동 추가)
+# 기존 DB 마이그레이션 (password, major, grade, career, keywords 컬럼 자동 추가)
 with engine.begin() as conn:
     cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(users)").fetchall()]
+    if "password" not in cols:
+        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN password VARCHAR(200) NOT NULL DEFAULT ''")
     if "major" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN major VARCHAR(50) NOT NULL DEFAULT ''")
     if "grade" not in cols:
@@ -124,6 +127,7 @@ with engine.begin() as conn:
 # 3. 요청/응답 스키마
 class LoginRequest(BaseModel):
     student_id: str = Field(..., min_length=4, max_length=20, examples=["202312345"])
+    password: Optional[str] = Field(None, max_length=200, examples=["1234"])
 
 
 class UserResponse(BaseModel):
@@ -311,10 +315,16 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 
     user = db.query(User).filter(User.student_id == student_id).first()
     if not user:
-        user = User(student_id=student_id)
+        user = User(student_id=student_id, password=req.password or "")
         db.add(user)
         db.commit()
         db.refresh(user)
+    elif req.password is not None:
+        if not user.password:
+            user.password = req.password
+            db.commit()
+        elif user.password != req.password:
+            raise HTTPException(status_code=401, detail="비밀번호가 일치하지 않습니다.")
 
     token = create_access_token(user.id, user.student_id)
     return LoginResponse(access_token=token, user=serialize_user(user))
