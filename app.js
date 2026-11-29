@@ -206,6 +206,7 @@
  function keywordUI(){return `<div class="keyword-title"><span>관심 키워드로 찾아보세요</span><button class="text-button" data-action="clear-keywords">전체 삭제</button></div><div class="keywords">${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}</div>${selectedKeywords.length?`<div class="selected-keywords" aria-label="선택한 키워드">${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}</div>`:''}<div class="search-options"><label><input type="checkbox" id="or-mode" ${orMode?'checked':''}>선택한 키워드 중 하나 이상 포함 <small>${orMode?'OR 검색 · 하나라도 포함하면 표시':'AND 검색 · 기본값은 모든 키워드를 포함'}</small></label></div>`;}
  function home(){
    const userName = getAuth().name || '수온';
+   const reminderBanner = window.SuonMyPage?.renderDeadlineBanner?.(state, today) || '';
    return heading('MY NEXT STEP',`${esc(userName)}님, 오늘은 어떤 경험을 쌓아볼까요?`,'나에게 맞는 비교과 프로그램을 찾고, 새로운 가능성을 만나보세요.',`<div class="heading-chip">나의 관심 분야 <strong>IT · 개발 ↗</strong></div>`)+`<div class="home-layout"><section class="content-column" aria-label="프로그램 탐색"><div class="welcome-banner"><div class="eyebrow">MAKE YOUR OWN POSSIBILITY</div><h2>오늘의 작은 도전이,<br>내일의 나를 만드니까.</h2><p>${esc(userName)}님의 다음 한 걸음, SU:ON이 함께할게요.</p><div class="banner-art" aria-hidden="true"><div class="orbit"></div><div class="orbit two"></div><span class="banner-star">✳</span><i class="banner-dot"></i></div></div><div class="panel search-panel"><form class="search-box" id="search-form">${icon('search')}<input id="program-search" type="search" value="${esc(query)}" placeholder="어떤 프로그램을 찾고 있나요?" aria-label="프로그램명 또는 키워드 검색"><button class="primary-button" type="submit">검색</button></form><div id="keyword-controls">${keywordUI()}</div></div><div id="program-results" aria-live="polite">${results()}</div></section><aside class="right-column" aria-label="일정 및 할 일"><section class="panel mini-calendar" id="mini-calendar">${miniCalendar()}</section><section class="panel todo-panel" id="home-todos">${homeTodos()}</section><section class="tip-panel"><div class="eyebrow">A LITTLE REMINDER</div><strong>경험을 기록하면, 성장도 보여요 ✧</strong><p>참여한 프로그램의 메모와 파일을<br>비교과 로드맵에 차곡차곡 모아보세요.</p><button class="text-button" data-action="go-roadmap">나의 로드맵 보러 가기 ↗</button></section></aside></div>`;
  }
  function gridDates(month){const first=new Date(month.getFullYear(),month.getMonth(),1),length=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();const slots=Math.ceil((first.getDay()+length)/7)*7;return Array.from({length:slots},(_,i)=>new Date(month.getFullYear(),month.getMonth(),i-first.getDay()+1));}
@@ -252,13 +253,19 @@
      }).join(''):empty(onlyStars?'즐겨찾기한 경험이 없어요':'아직 시작한 프로그램이 없어요',onlyStars?'타임라인의 별 버튼을 눌러 중요한 경험을 모아보세요.':'신청 완료로 표시한 프로그램은 운영 시작일에 여기에 나타나요.')}</div>`;
  }
  function render(){
-   $('#navigation').innerHTML=pages.map(([id,name])=>`<a href="#${id}" class="${id===page?'active':''}" ${id===page?'aria-current="page"':''}><span class="nav-icon">${icon(id)}</span>${name}</a>`).join('');
-   const name=pages.find(p=>p[0]===page)[1];$('#breadcrumb').textContent=name;document.title=`${name} · SU:ON`;
-   $('#main').innerHTML=(!storageOK?'<div class="storage-warning" role="status">이 브라우저는 로컬 저장을 허용하지 않습니다. 변경 내용은 현재 실행 중에만 유지됩니다.</div>':'')+({home,programs:myPrograms,calendar,guides,roadmap}[page])();
-   syncAuthUI();
- }
+  $('#navigation').innerHTML=pages.map(([id,name])=>`<a href="#${id}" class="${id===page?'active':''}" ${id===page?'aria-current="page"':''}><span class="nav-icon">${icon(id)}</span>${name}</a>`).join('');
+  const foundPage=pages.find(p=>p[0]===page);
+  const name=page==='mypage'?'마이페이지':(foundPage?foundPage[1]:'홈');
+  $('#breadcrumb').textContent=name;
+  document.title=`${name} · SU:ON`;
+  const pageView = page === 'mypage' && window.SuonMyPage
+    ? () => window.SuonMyPage.render({ state, attachments, render })
+    : ({home,programs:myPrograms,calendar,guides,roadmap}[page]||home);
+  $('#main').innerHTML=(!storageOK?'<div class="storage-warning" role="status">이 브라우저는 로컬 저장을 허용하지 않습니다. 변경 내용은 현재 실행 중에만 유지됩니다.</div>':'')+pageView();
+  syncAuthUI();
+}
  function syncSidebar(){const open=$('#sidebar').classList.contains('open');$('#sidebar').inert=window.matchMedia('(max-width:700px)').matches&&!open;$('#menu-toggle').setAttribute('aria-expanded',String(open));$('#menu-toggle').setAttribute('aria-label',open?'메뉴 닫기':'메뉴 열기');}
- function navigate(){const next=location.hash.slice(1)||'home';page=pages.some(p=>p[0]===next)?next:'home';closeModal(true);closeCareerPopover();$('#sidebar').classList.remove('open');syncSidebar();render();window.scrollTo(0,0);}
+ function navigate(){const next=location.hash.slice(1)||'home';page=pages.some(p=>p[0]===next||next==='mypage')?next:'home';closeModal(true);closeCareerPopover();$('#sidebar').classList.remove('open');syncSidebar();render();window.scrollTo(0,0);}
  function openModal(kind,id,content,title){closeCareerPopover();lastFocus=document.activeElement;modal={kind,id};$('#dialog-content').innerHTML=`<div class="modal-header"><h2 id="modal-title">${title}</h2><button class="icon-button" data-action="close-modal" aria-label="닫기">×</button></div><div class="modal-content">${content}</div>`;$('#detail-dialog').setAttribute('aria-labelledby','modal-title');if(!$('#detail-dialog').open)$('#detail-dialog').showModal();}
  function revokeURLs(){objectURLs.forEach(u=>URL.revokeObjectURL(u));objectURLs=[];}
 
@@ -671,5 +678,6 @@
  window.addEventListener('beforeunload',saveDraft);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft();else {const current=iso(new Date());if(current!==today){today=current;render();}}});
  $('#header-date').textContent=parse(today).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
+ window.SuonMyPage?.bindEvents?.(() => ({ state, attachments, render }));
  navigate();initFiles();loadRemoteGuides();loadRemoteUserData();
 })();
