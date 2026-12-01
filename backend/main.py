@@ -7,18 +7,25 @@ import uuid
 import jwt
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.requests import Request
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
+from backend.programs_api import catalog_router
+from backend.security import check_password, hash_password, jwt_signing_key
 
 # 1. 기본 설정
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = "suon-secret-key-change-in-production"
+SECRET_KEY = jwt_signing_key(os.getenv("SUON_JWT_SECRET"))
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
@@ -137,7 +144,7 @@ with engine.begin() as conn:
 # 3. 요청/응답 스키마
 class LoginRequest(BaseModel):
     student_id: str = Field(..., min_length=4, max_length=20, examples=["202312345"])
-    password: Optional[str] = Field(None, max_length=200, examples=["1234"])
+    password: str = Field(min_length=1, max_length=200)
 
 
 class UserResponse(BaseModel):
@@ -227,6 +234,13 @@ class GuideMediaResponse(BaseModel):
 
 # 4. FastAPI 앱 및 CORS / 정적 파일 설정
 app = FastAPI(title="SU:ON Backend API", version="1.2.0")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    if request.url.path == request.scope.get("root_path", "") + "/api/v1/auth/login":
+        return JSONResponse(status_code=422, content={"detail": "학번과 비밀번호 입력을 확인해 주세요."})
+    return await request_validation_exception_handler(request, error)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -245,6 +259,9 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+app.include_router(catalog_router(get_db))
 
 
 def create_access_token(user_id: int, student_id: str) -> str:
@@ -325,16 +342,33 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 
     user = db.query(User).filter(User.student_id == student_id).first()
     if not user:
-        user = User(student_id=student_id, password=req.password or "")
+        user = User(student_id=student_id, password=hash_password(req.password))
         db.add(user)
-        db.commit()
-        db.refresh(user)
-    elif req.password is not None:
-        if not user.password:
-            user.password = req.password
+        try:
             db.commit()
-        elif user.password != req.password:
-            raise HTTPException(status_code=401, detail="비밀번호가 일치하지 않습니다.")
+        except IntegrityError:
+            db.rollback()
+            user = db.query(User).filter(User.student_id == student_id).first()
+            if user is None:
+                raise
+        else:
+            token = create_access_token(user.id, user.student_id)
+            return LoginResponse(access_token=token, user=serialize_user(user))
+
+    stored_password = user.password
+    valid, upgrade = check_password(stored_password, req.password)
+    if not valid:
+        raise HTTPException(status_code=401, detail="비밀번호가 일치하지 않습니다. 비밀번호를 설정한 적이 없다면 관리자에게 문의해 주세요.")
+    if upgrade:
+        changed = db.execute(update(User).where(User.id == user.id, User.password == stored_password)
+                             .values(password=hash_password(req.password))).rowcount
+        if not changed:
+            db.rollback()
+            db.refresh(user)
+            if not check_password(user.password, req.password)[0]:
+                raise HTTPException(status_code=401, detail="비밀번호가 변경되었습니다. 다시 로그인해 주세요.")
+        else:
+            db.commit()
 
     token = create_access_token(user.id, user.student_id)
     return LoginResponse(access_token=token, user=serialize_user(user))

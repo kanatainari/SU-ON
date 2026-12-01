@@ -4,12 +4,9 @@
 
 <aside class="sidebar" id="sidebar"><a class="brand" href="#home">SU<span>:</span>ON<i></i></a><div class="brand-caption">나의 가능성을 켜다</div><div class="profile" id="sidebar-profile" style="cursor:pointer;" title="마이페이지 열기"><div class="avatar" aria-label="프로필 일러스트">☺</div><div><strong id="sidebar-profile-title">김수온 <span>3학년</span></strong><p id="sidebar-profile-sub">컴퓨터공학과</p></div></div><div class="career-box"><button type="button" class="career" id="sidebar-career" data-action="toggle-career-popover" aria-expanded="false" aria-controls="career-popover"><span>나의 목표 진로</span><strong>프론트엔드 개발자 ↗</strong></button><div id="career-popover" class="career-popover" hidden><form id="career-popover-form"><label class="career-popover-label" for="career-popover-input">희망 직업 입력</label><input id="career-popover-input" name="career" type="text" maxlength="100" required placeholder="예: 데이터 엔지니어"><div class="career-popover-actions"><button type="button" class="secondary-button" data-action="close-career-popover">취소</button><button type="submit" class="primary-button">저장</button></div></form></div></div><div class="nav-label">MY CAMPUS</div><nav id="navigation" aria-label="페이지 메뉴"></nav><div class="sidebar-bottom"><div class="small-spark">✧</div><strong>작은 경험이 모여,<br>더 큰 나의 내일로.</strong><p>오늘의 한 걸음을 기록해 보세요.</p><span class="version">SU:ON · INTERACTIVE DEMO</span></div></aside>
 <div class="app-shell"><header class="topbar"><div class="top-left"><button class="icon-button mobile-menu" id="menu-toggle" aria-label="메뉴 열기" aria-expanded="false">☰</button><span class="breadcrumb">마이 캠퍼스 <span>/</span> <strong id="breadcrumb">홈</strong></span></div><div class="top-right"><span class="demo-pill" id="auth-status-pill"><i></i> 비로그인</span><span id="header-date"></span><button class="secondary-button" id="login-button" type="button" style="padding:6px 12px;color:#111827;font-size:12px;">로그인</button><button class="icon-button" id="help-button" aria-label="데모 이용 안내">?</button></div></header><main id="main" tabindex="-1"></main><footer>SU:ON <span>오늘의 경험이 내일의 가능성이 됩니다.</span><span>실제 수원대 공지 및 비교과 데이터 연동</span></footer></div>
-<dialog id="detail-dialog"><div id="dialog-content"></div></dialog><div id="toast" role="status" aria-live="polite"></div>
-
-<!-- 크롤링된 3개 사이트 데이터 로드 -->
-<script src="crawler_data/notices_career.js"></script>
-<script src="crawler_data/notices_dsml.js"></script>
-<script src="crawler_data/notices_suwon.js"></script>
+<dialog id="detail-dialog"><div id="dialog-content"></div></dialog>
+<dialog id="poster-dialog" aria-label="포스터 확대"><form method="dialog"><button type="submit" class="icon-button" aria-label="포스터 확대 닫기" autofocus>×</button></form><img alt=""></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script src="data.js"></script>
 <script src="auth.js"></script>

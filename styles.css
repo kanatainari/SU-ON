@@ -12,3 +12,62 @@
 .guide-major-profile strong{margin-inline-end:8px}
 #detail-dialog:has(#major-form){background:#fff;color:#142D4E;color-scheme:light}
 #major-error{color:#9b2530;font-size:12px}
+#detail-dialog:has(.program-detail-grid) #dialog-content {
+  display: flex;
+  flex-direction: column;
+  max-height: min(85dvh, 840px);
+}
+#detail-dialog:has(.program-detail-grid) .modal-header { flex: 0 0 auto; }
+#detail-dialog:has(.program-detail-grid) .modal-content {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.program-poster { margin: 16px 0; text-align: center; }
+.deadline.is-open { color: #166534; background: #dcfce7; border-color: #bbf7d0; }
+.deadline.is-unknown { color: #9a3412; background: #fff1df; border-color: #fed7aa; }
+.deadline.is-today { color: #991b1b; background: #fee2e2; border-color: #fecaca; }
+.deadline.is-closed { color: #374151; background: #f3f4f6; border-color: #e5e7eb; }
+.program-poster button { display: block; width: fit-content; max-width: 100%; margin-inline: auto; padding: 0; cursor: zoom-in; }
+#poster-dialog {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+#poster-dialog[open] { display: grid; place-items: center; }
+#poster-dialog::backdrop { background: rgb(0 0 0 / 85%); }
+#poster-dialog > img {
+  width: min(calc(100vw - 24px), calc((100dvh - 104px) * var(--poster-ratio, 1)));
+  height: auto; max-height: calc(100dvh - 104px); object-fit: contain;
+}
+#poster-dialog form { position: absolute; top: 12px; right: 12px; }
+#poster-dialog button { background: #fff; }
+.program-poster img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 400px;
+  margin-inline: auto;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.program-detail-summary { margin: 16px 0; background: var(--bg); border-radius: 8px; padding: 12px 14px; }
+.program-detail-summary h4, .program-detail-summary p { margin: 0; }
+.program-detail-summary p { white-space: pre-line; }
+.detail-grid.program-detail-grid { grid-template-columns: max-content minmax(0, 1fr); }
+.program-detail-grid dt { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; }
+.program-detail-grid dd { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.program-detail-grid ul { margin: 0; padding-inline-start: 18px; }
+.program-source-link { text-decoration: underline; text-underline-offset: .2em; }
+.recruitment-badges { display: inline-flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 2px; }
+.recruitment-badges small { color: var(--muted); font-size: 10px; }
+.detail-review{color:#8b4714;font-weight:650}
+.detail-review+ul{margin-top:5px}
+.program-detail-courses{display:grid;gap:10px;margin-bottom:16px}
+.program-detail-courses h5,.program-detail-course h6{margin:0;font-size:13px}
+.program-detail-course{border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.program-detail-course .detail-grid{grid-template-columns:max-content minmax(0,1fr);margin:8px 0 0;padding:10px}
+.program-detail-course dd,.program-source-intro p{overflow-wrap:anywhere;white-space:pre-line}
+.program-source-intro summary{font-weight:650;cursor:pointer}
