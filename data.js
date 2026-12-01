@@ -181,15 +181,12 @@ window.SuonData = (() => {
     ],
     initialState: {
       version: 1,
-      liked: finalPrograms.filter(x => !x.isClosed).slice(0, 2).map((item) => item.id),
+      liked: [],
       applied: [],
       stars: [],
       completed: [],
       notes: {},
-      todos: [
-        { id: 't1', date: today, text: '관심 프로그램 모집 일정 확인하기', done: false },
-        { id: 't2', date: today, text: '포트폴리오에 프로젝트 정리하기', done: false }
-      ]
+      todos: []
     }
   };
 })();

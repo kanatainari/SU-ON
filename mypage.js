@@ -1,117 +1,45 @@
 (() => {
   'use strict';
 
-  const PROFILE_KEY = 'suon.profile.meta';
-  const REMINDER_KEY = 'suon.deadline.reminder';
+  const PROFILE_KEY = window.SuonAuth?.PROFILE_KEY || 'suon.profile.meta';
+  const REMINDER_KEY = window.SuonAuth?.REMINDER_KEY || 'suon.deadline.reminder';
   const CAREER_KEY = window.SuonAuth?.CAREER_KEY || 'suon.guest.career';
   const API_BASE = 'http://localhost:8000/api/v1';
 
   const SUWON_MAJORS = [
     // 컴퓨터 · AI데이터 · 정보보안 · 공학계열
-    '컴퓨터공학과',
-    '컴퓨터학과',
-    '컴퓨터학부',
-    '소프트웨어학과',
-    'AI데이터과학부',
-    '데이터과학과',
-    '데이터과학부',
-    '정보보안',
-    '정보보안학과',
-    '보안관리',
-    '보안관리학과',
-    '정보통신공학',
-    '정보통신학과',
-    '정보통신학부',
-    '반도체공학과',
-    '전자공학',
-    '전자재료공학과',
-    '전자재료공학부',
-    '전기공학',
-    '전기전자공학과',
-    '전기전자공학부',
-    '기계공학부',
-    '기계공학과',
-    '산업공학과',
-    '산업 및 기계공학부',
-    '화학공학',
-    '화학공학과',
-    '신소재공학',
-    '신소재공학과',
-    '화학공학·신소재공학부',
-    '건축학',
-    '건축학과',
-    '도시부동산학',
-    '도시부동산학과',
-    '건축도시부동산학부',
-    '건설환경공학',
-    '건설환경공학과',
-    '환경에너지공학',
-    '에너지공학과',
-    '건설환경에너지공학부',
-    '바이오공학과',
-    '바이오화학산업학부',
+    '컴퓨터공학과', '컴퓨터학과', '컴퓨터학부', '소프트웨어학과',
+    'AI데이터과학부', '데이터과학과', '데이터과학부',
+    '정보보안', '정보보안학과', '보안관리', '보안관리학과',
+    '정보통신공학', '정보통신학과', '정보통신학부',
+    '반도체공학과', '전자공학', '전자재료공학과', '전자재료공학부',
+    '전기공학', '전기전자공학과', '전기전자공학부',
+    '기계공학부', '기계공학과', '산업공학과', '산업 및 기계공학부',
+    '화학공학', '화학공학과', '신소재공학', '신소재공학과', '화학공학·신소재공학부',
+    '건축학', '건축학과', '도시부동산학', '도시부동산학과', '건축도시부동산학부',
+    '건설환경공학', '건설환경공학과', '환경에너지공학', '에너지공학과', '건설환경에너지공학부',
+    '바이오공학과', '바이오화학산업학부',
 
     // 경상 · 호텔관광계열
-    '경영',
-    '경영학과',
-    '경영학부',
-    '경제금융',
-    '경제학과',
-    '경제학부',
-    '글로벌비즈니스',
-    '회계',
-    '호텔관광외식',
-    '호텔관광학과',
-    '호텔관광학부',
+    '경영', '경영학과', '경영학부', '경제금융', '경제학과', '경제학부',
+    '글로벌비즈니스', '회계', '호텔관광외식', '호텔관광학과', '호텔관광학부',
 
     // 인문 · 외국어 · 법정 · 미디어 · 소방 · 헤리티지
-    '한국언어문화',
-    '국어국문학과',
-    '사학과',
-    '철학과',
-    '인문학부',
-    '영미언어문화',
-    '영어영문학과',
-    '일본언어문화',
-    '일어일문학과',
-    '중국언어문화',
-    '중어중문학과',
-    '러시아언어문화',
-    '러시아어문학과',
-    '프랑스어문학과',
-    '외국어학부',
-    '법학',
-    '법학과',
-    '행정학',
-    '행정학과',
-    '법·행정학부',
-    '미디어커뮤니케이션',
-    '미디어커뮤니케이션학과',
-    '디지털헤리티지',
-    '소방행정',
-    '소방행정학과',
+    '한국언어문화', '국어국문학과', '사학과', '철학과', '인문학부',
+    '영미언어문화', '영어영문학과', '일본언어문화', '일어일문학과',
+    '중국언어문화', '중어중문학과', '러시아언어문화', '러시아어문학과', '프랑스어문학과', '외국어학부',
+    '법학', '법학과', '행정학', '행정학과', '법·행정학부',
+    '미디어커뮤니케이션', '미디어커뮤니케이션학과', '디지털헤리티지',
+    '소방행정', '소방행정학과',
 
     // 건강과학 · 생활과학 · 체육
-    '간호학과',
-    '아동가족복지학과',
-    '의류학과',
-    '식품영양학과',
-    '스포츠과학부',
+    '간호학과', '아동가족복지학과', '의류학과', '식품영양학과', '스포츠과학부',
 
     // 디자인 · 조형예술 · 음악 · 문화예술 · 자유전공
-    '커뮤니케이션디자인과',
-    '패션디자인과',
-    '공예디자인과',
-    '디자인학부',
-    '조형예술학과',
-    '조형예술학부',
-    '아트앤테크놀로지작곡과',
-    '성악과',
-    '피아노과',
-    '관현악과',
-    '국악과',
-    '문화예술학부',
-    '자유전공학부'
+    '커뮤니케이션디자인과', '패션디자인과', '공예디자인과', '디자인학부',
+    '조형예술학과', '조형예술학부',
+    '아트앤테크놀로지작곡과', '성악과', '피아노과', '관현악과', '국악과',
+    '문화예술학부', '자유전공학부'
   ];
 
   const MAJOR_CAREERS = {
@@ -164,30 +92,51 @@
 
   const DEFAULT_CAREERS = ['데이터 분석가', '서비스 · 기획 매니저', '디지털 마케터', '콘텐츠 · 리서치 담당자', '프로젝트 매니저'];
 
+  let isEditingProfile = false;
+  let draftMajor = '';
+
   function getProfileMeta() {
+    if (window.SuonAuth?.getProfileMeta) return window.SuonAuth.getProfileMeta();
     try {
       const raw = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
-      return {
-        grade: raw?.grade || '3학년',
-        major: raw?.major || '컴퓨터공학과'
-      };
+      return { grade: raw?.grade || '선택 안됨', major: raw?.major || '선택 안됨' };
     } catch {
-      return { grade: '3학년', major: '컴퓨터공학과' };
+      return { grade: '선택 안됨', major: '선택 안됨' };
     }
   }
 
   function saveProfileMeta(meta) {
+    if (window.SuonAuth?.saveProfileMeta) {
+      window.SuonAuth.saveProfileMeta(meta);
+      return;
+    }
     try {
       localStorage.setItem(PROFILE_KEY, JSON.stringify(meta));
     } catch {}
   }
 
+  function resetMyPageState() {
+    isEditingProfile = false;
+    draftMajor = '';
+    if (window.SuonAuth?.resetGuestState) {
+      window.SuonAuth.resetGuestState();
+    } else {
+      try {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify({ grade: '선택 안됨', major: '선택 안됨' }));
+        localStorage.setItem(CAREER_KEY, '선택 안됨');
+        localStorage.setItem(REMINDER_KEY, 'false');
+      } catch {}
+    }
+  }
+
   function isReminderEnabled() {
+    const isLoggedIn = Boolean(window.SuonAuth?.getAuth?.()?.token);
     try {
       const raw = localStorage.getItem(REMINDER_KEY);
-      return raw === null ? true : raw === 'true';
+      if (raw === null) return isLoggedIn;
+      return raw === 'true';
     } catch {
-      return true;
+      return isLoggedIn;
     }
   }
 
@@ -205,44 +154,59 @@
 
   function getRecommendedCareers(majorText) {
     const clean = String(majorText || '').trim();
+    if (!clean || clean === '선택 안됨') {
+      return { careers: [...DEFAULT_CAREERS], sourceLabel: '전공 선택 시 맞춤 진로 추천' };
+    }
     const matchedKey = Object.keys(MAJOR_CAREERS).find(k => clean.includes(k));
     const baseList = matchedKey ? [...MAJOR_CAREERS[matchedKey]] : [...DEFAULT_CAREERS];
 
     const guides = window.SuonData?.guides || [];
     const matchedGuide = guides.find(g =>
-      clean && (g.name.includes(clean) || clean.includes(g.name.replace(/학과|학부/g, '')))
+      g.name && (g.name.includes(clean) || clean.includes(g.name.replace(/학과|학부/g, '')))
     );
 
-    if (matchedGuide) {
-      const pathChips = String(matchedGuide.paths || '')
+    if (matchedGuide && matchedGuide.paths) {
+      const pathChips = String(matchedGuide.paths)
         .split(/[,/·]/)
         .map(s => s.trim())
         .filter(s => s.length >= 2 && s.length <= 18);
       for (const chip of pathChips) {
-        if (!baseList.includes(chip) && baseList.length < 7) {
-          baseList.push(chip);
-        }
+        if (!baseList.includes(chip) && baseList.length < 7) baseList.push(chip);
       }
-      return {
-        careers: baseList,
-        sourceLabel: `${matchedGuide.name} 가이드북 · 학과 맞춤 추천`
-      };
+      return { careers: baseList, sourceLabel: `${matchedGuide.name} 가이드북 · 학과 맞춤 추천` };
     }
 
-    return {
-      careers: baseList,
-      sourceLabel: matchedKey ? '선택한 학과 맞춤 추천' : '전공 공통 추천 키워드'
-    };
+    return { careers: baseList, sourceLabel: matchedKey ? '선택한 학과 맞춤 추천' : '전공 공통 추천 키워드' };
   }
 
   function syncSidebarProfile() {
     const auth = window.SuonAuth?.getAuth?.() || {};
-    const meta = getProfileMeta();
-    const displayName = auth.name || '김수온';
+    const isLoggedIn = Boolean(auth.token);
+    const meta = isLoggedIn ? getProfileMeta() : { grade: '선택 안됨', major: '선택 안됨' };
+    const displayName = isLoggedIn ? (auth.name || '사용자') : '';
+
+    const profileEl = document.querySelector('#sidebar-profile, .sidebar .profile');
     const titleEl = document.querySelector('#sidebar-profile-title');
     const subEl = document.querySelector('#sidebar-profile-sub');
-    if (titleEl) titleEl.innerHTML = `${esc(displayName)} <span>${esc(meta.grade)}</span>`;
-    if (subEl) subEl.textContent = auth.studentId ? `${meta.major} · ${auth.studentId}` : meta.major;
+    const careerEl = document.querySelector('#sidebar-career');
+    const careerBox = careerEl?.closest('.career-box') || careerEl;
+
+    if (profileEl) {
+      profileEl.hidden = !isLoggedIn;
+      profileEl.style.display = isLoggedIn ? '' : 'none';
+    }
+    if (titleEl && isLoggedIn) {
+      titleEl.innerHTML = `${esc(displayName)} <span>${esc(meta.grade || '선택 안됨')}</span>`;
+    }
+    if (subEl && isLoggedIn) subEl.textContent = meta.major || '선택 안됨';
+    if (careerBox) {
+      careerBox.hidden = !isLoggedIn;
+      careerBox.style.display = isLoggedIn ? '' : 'none';
+    }
+    if (careerEl) {
+      careerEl.hidden = !isLoggedIn;
+      careerEl.style.display = isLoggedIn ? '' : 'none';
+    }
   }
 
   function showToast(msg) {
@@ -282,16 +246,45 @@
     `;
   }
 
-  let isEditingProfile = false;
-  let draftMajor = '';
+  function renderGuestMyPage() {
+    return `
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">MY PAGE</div>
+          <h1>마이페이지</h1>
+          <p>로그인하면 내 학과·목표 진로 설정과 비교과 활동 내역을 한눈에 관리할 수 있어요.</p>
+        </div>
+        <div class="heading-chip">상태 <strong>비로그인</strong></div>
+      </div>
+
+      <section class="panel mypage-card" style="max-width:640px;margin:8px auto 0;padding:34px 32px;text-align:center;">
+        <div class="mypage-avatar" aria-hidden="true" style="margin:0 auto 16px;width:62px;height:62px;font-size:28px;">☺</div>
+        <h2 style="font-size:18px;font-weight:750;color:#142d4e;margin:0 0 8px;">로그인이 필요한 공간이에요</h2>
+        <p style="font-size:13px;color:#52647a;line-height:1.7;margin:0 auto 22px;max-width:440px;">
+          비로그인 상태에서는 학과·학년·목표 진로와 활동 기록이 저장되지 않습니다.<br>
+          기존 계정으로 로그인하거나, 새 계정을 만들어 나만의 SU:ON을 시작해 보세요.
+        </p>
+        <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="primary-button" id="mp-guest-login-btn" style="padding:11px 22px;">로그인하기</button>
+          <a href="#signup" class="secondary-button" style="padding:11px 22px;display:inline-flex;align-items:center;">회원가입 페이지로 이동 ↗</a>
+        </div>
+      </section>
+    `;
+  }
 
   function render(ctx) {
     const auth = window.SuonAuth?.getAuth?.() || {};
-    const meta = getProfileMeta();
-    const activeMajor = isEditingProfile ? draftMajor : meta.major;
-    const displayName = auth.name || '김수온';
-    const career = auth.career || '프론트엔드 개발자';
     const isLoggedIn = Boolean(auth.token);
+    if (!isLoggedIn) return renderGuestMyPage();
+
+    const meta = getProfileMeta();
+    const savedGrade = sessionStorage.getItem('suon_grade') || auth.grade || meta.grade || '';
+    const savedMajor = sessionStorage.getItem('suon_major') || auth.major || meta.major || '';
+    const gradeText = savedGrade || '선택 안됨';
+    const majorText = savedMajor || '선택 안됨';
+    const activeMajor = isEditingProfile ? (draftMajor || (savedMajor === '선택 안됨' ? '' : savedMajor)) : majorText;
+    const displayName = sessionStorage.getItem('suon_display_name') || auth.name || '사용자';
+    const career = sessionStorage.getItem('suon_career') || auth.career || '선택 안됨';
 
     const state = ctx?.state || {};
     const attachments = ctx?.attachments || [];
@@ -308,15 +301,13 @@
     const reminderOn = isReminderEnabled();
 
     return `
-      <div class="page-heading">
+       <div class="page-heading">
         <div>
           <div class="eyebrow">MY PAGE</div>
           <h1>${esc(displayName)}님의 마이페이지</h1>
           <p>내 학과와 목표 진로를 설정하고, 쌓아온 비교과 활동과 계정 상태를 한눈에 확인하세요.</p>
         </div>
-        <div class="heading-chip">${isLoggedIn ? `학번 <strong>${esc(auth.studentId)}</strong>` : '체험 모드 <strong>비로그인</strong>'}</div>
       </div>
-
       <div class="mypage-layout">
         <div class="mypage-main-col">
           <section class="panel mypage-card" aria-label="내 프로필 및 목표 진로">
@@ -332,9 +323,9 @@
               <div class="mypage-profile-info">
                 <p class="mypage-profile-name">
                   ${esc(displayName)}
-                  <span class="mypage-grade-pill">${esc(meta.grade)}</span>
+                  <span class="mypage-grade-pill">${esc(gradeText)}</span>
                 </p>
-                <p class="mypage-profile-meta">${esc(meta.major)}${auth.studentId ? ` · 학번 ${esc(auth.studentId)}` : ''}</p>
+                <p class="mypage-profile-meta">${esc(majorText)}</p>
                 <span class="mypage-career-tag">목표 진로 · ${esc(career)}</span>
               </div>
             </div>
@@ -343,20 +334,20 @@
               <form class="mypage-edit-form" id="mypage-profile-form">
                 <div class="mypage-field-row">
                   <div>
-                    <label class="mypage-label" for="mp-name">이름 (화면 표시용)</label>
+                    <label class="mypage-label" for="mp-name">이름 </label>
                     <input class="mypage-input" id="mp-name" name="name" maxlength="20" required value="${esc(displayName)}">
                   </div>
                   <div>
                     <label class="mypage-label" for="mp-grade">학년</label>
                     <select class="mypage-select" id="mp-grade" name="grade">
-                      ${['1학년', '2학년', '3학년', '4학년'].map(g => `<option value="${g}" ${meta.grade === g ? 'selected' : ''}>${g}</option>`).join('')}
+                      ${['선택 안됨', '1학년', '2학년', '3학년', '4학년'].map(g => `<option value="${g}" ${gradeText === g ? 'selected' : ''}>${g}</option>`).join('')}
                     </select>
                   </div>
                 </div>
 
                 <div>
                   <label class="mypage-label" for="mp-major-input">학과 · 학부 검색 (목록에 없으면 직접 입력)</label>
-                  <input class="mypage-input" id="mp-major-input" name="major" list="suwon-majors-list" maxlength="50" required value="${esc(activeMajor)}" placeholder="예: 컴퓨터공학과, 경영, 간호학과 등 검색 또는 입력">
+                  <input class="mypage-input" id="mp-major-input" name="major" list="suwon-majors-list" maxlength="50" value="${esc(activeMajor === '선택 안됨' ? '' : activeMajor)}" placeholder="예: 컴퓨터공학과, 경영, 간호학과 등 검색 또는 입력">
                   <datalist id="suwon-majors-list">
                     ${SUWON_MAJORS.map(m => `<option value="${esc(m)}"></option>`).join('')}
                   </datalist>
@@ -377,7 +368,7 @@
 
                 <div>
                   <label class="mypage-label" for="mp-career">나의 목표 진로</label>
-                  <input class="mypage-input" id="mp-career" name="career" maxlength="100" required value="${esc(career)}" placeholder="예: 프론트엔드 개발자">
+                  <input class="mypage-input" id="mp-career" name="career" maxlength="100" value="${esc(career === '선택 안됨' ? '' : career)}" placeholder="예: 프론트엔드 개발자">
                 </div>
 
                 <div class="mypage-form-actions">
@@ -429,34 +420,21 @@
             </div>
 
             <div class="mypage-status-box">
-              <span class="mypage-status-badge ${isLoggedIn ? 'synced' : ''}">
-                ${isLoggedIn ? `● 학번(${esc(auth.studentId)}) 동기화 중` : '○ 현재 기기에만 임시 저장 중'}
-              </span>
+              <span class="mypage-status-badge synced">● 계정 동기화 중</span>
               <p class="mypage-status-desc">
-                ${isLoggedIn
-                  ? '목표 진로, 찜·신청·이수 상태, 할 일, 경험 메모와 첨부파일이 계정에 안전하게 보관되고 있습니다.'
-                  : '지금은 로그인하지 않은 상태라 이 브라우저에만 기록이 임시 저장됩니다. 다른 기기에서도 이어서 보려면 학번으로 로그인해 주세요.'}
+                목표 진로, 찜·신청·이수 상태, 할 일, 경험 메모와 첨부파일이 계정에 보관되고 있습니다.
               </p>
             </div>
 
-            <div class="mypage-side-actions">
-              <button type="button" class="primary-button mypage-full-btn" id="mp-auth-btn">
-                ${isLoggedIn ? '계정 변경 / 로그아웃' : '학번으로 로그인하고 동기화'}
-              </button>
-
-              ${!isLoggedIn ? `
-                <div class="mypage-reset-wrap">
-                  <span class="mypage-reset-note">체험 기록을 처음부터 다시 시작할까요?</span>
-                  <button type="button" class="mypage-reset-link" id="mp-reset-guest-btn">임시 기록 초기화</button>
-                </div>
-              ` : ''}
+            <div class="mypage-side-actions" style="display:grid;gap:8px;margin-top:12px;">
+              <button type="button" class="primary-button mypage-full-btn" id="mp-auth-btn">계정 변경 / 로그아웃</button>
+              <button type="button" class="secondary-button mypage-full-btn" id="mp-delete-account-btn" style="color:#b91c1c;border-color:#fecaca;background:#fff5f5;">회원 탈퇴</button>
             </div>
           </section>
 
           <section class="panel mypage-card" aria-label="사이트 내 알림 설정">
             <div class="mypage-card-head">
               <h2>사이트 내 알림 설정</h2>
-              <button type="button" class="secondary-button" id="mp-preview-reminder-btn" style="padding:5px 10px;font-size:11px;">알림 미리보기</button>
             </div>
 
             <div class="mypage-setting-row">
@@ -490,15 +468,40 @@
       const profileArea = e.target.closest('#sidebar-profile, .sidebar .profile');
       if (profileArea) {
         e.preventDefault();
-        if (location.hash !== '#mypage') {
-          location.hash = 'mypage';
-        }
+        if (location.hash !== '#mypage') location.hash = '#mypage';
         setTimeout(() => getCtx()?.render?.(), 0);
         return;
       }
 
+      if (e.target.closest('#mp-guest-login-btn') || e.target.closest('#mp-auth-btn')) {
+        document.querySelector('#login-button')?.click();
+        return;
+      }
+
+      if (e.target.closest('#mp-delete-account-btn')) {
+        const auth = window.SuonAuth?.getAuth?.() || {};
+        if (!auth.token) return;
+        if (!confirm('정말 회원 탈퇴하시겠습니까?\n저장된 학과, 목표 진로, 찜·신청 내역, 할 일과 기록이 모두 삭제되며 복구할 수 없습니다.')) return;
+        
+        fetch(`${API_BASE}/users/me`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${auth.token}` }
+        }).then(res => {
+          if (!res.ok) throw new Error('회원 탈퇴 처리 중 오류가 발생했습니다.');
+          for (const k of ['suon_token','suon_student_id','suon_display_name','suon_grade','suon_career','suon_major']) {
+            sessionStorage.removeItem(k);
+          }
+          resetMyPageState();
+          location.hash = '#home';
+          location.reload();
+        }).catch(err => showToast(err.message));
+        return;
+      }
+
       if (e.target.closest('#mypage-edit-btn')) {
-        draftMajor = getProfileMeta().major;
+        const auth = window.SuonAuth?.getAuth?.() || {};
+        const curMajor = sessionStorage.getItem('suon_major') || auth.major || getProfileMeta().major || '';
+        draftMajor = curMajor === '선택 안됨' ? '' : curMajor;
         isEditingProfile = true;
         getCtx()?.render?.();
         return;
@@ -525,51 +528,8 @@
       const navBtn = e.target.closest('[data-mp-nav]');
       if (navBtn) {
         const targetPage = navBtn.dataset.mpNav;
-        if (targetPage) location.hash = targetPage;
+        if (targetPage) location.hash = `#${targetPage}`;
         return;
-      }
-
-      if (e.target.closest('#mp-auth-btn')) {
-        document.querySelector('#login-button')?.click();
-        return;
-      }
-
-      if (e.target.closest('#mp-preview-reminder-btn')) {
-        if (!isReminderEnabled()) {
-          showToast('현재 알림 설정이 꺼져 있어요. 스위치를 켜면 홈 상단에 D-3 마감 안내 배너가 표시됩니다.');
-          return;
-        }
-        const ctx = getCtx() || {};
-        const programs = window.SuonData?.programs || [];
-        const todayStr = window.SuonData?.today || '';
-        const likedOrApplied = new Set([...(ctx.state?.liked || []), ...(ctx.state?.applied || [])]);
-        const urgent = programs.filter(p => {
-          if (!likedOrApplied.has(p.id) || p.isClosed || !p.hasExactDeadline || !p.deadline) return false;
-          const diff = Math.round((new Date(`${p.deadline}T12:00:00`) - new Date(`${todayStr}T12:00:00`)) / 86400000);
-          return diff >= 0 && diff <= 3;
-        });
-        if (urgent.length) {
-          showToast(`⏰ 마감 임박 ${urgent.length}건: '${urgent[0].title}' 외 일정을 홈 화면 상단에서 확인하세요!`);
-        } else {
-          showToast('⏰ [미리보기] 찜/신청한 프로그램 중 D-3 이내 일정이 생기면 홈 화면 상단에 이런 알림 배너가 표시됩니다.');
-        }
-        return;
-      }
-
-      if (e.target.closest('#mp-reset-guest-btn')) {
-        const auth = window.SuonAuth?.getAuth?.() || {};
-        if (auth.token) {
-          showToast('로그인 상태에서는 계정 데이터 보호를 위해 초기화를 지원하지 않습니다.');
-          return;
-        }
-        if (!confirm('비로그인 상태로 이 브라우저에 저장된 찜, 신청 표시, 할 일, 메모, 프로필을 초기화할까요?')) return;
-        try {
-          localStorage.removeItem('suon.prototype.v1');
-          localStorage.removeItem(CAREER_KEY);
-          localStorage.removeItem(PROFILE_KEY);
-          if (window.indexedDB) indexedDB.deleteDatabase('suon-local-files');
-        } catch {}
-        location.reload();
       }
     });
 
@@ -591,16 +551,35 @@
       if (e.target.id !== 'mypage-profile-form') return;
       e.preventDefault();
 
-      const nameVal = document.querySelector('#mp-name')?.value.trim() || '김수온';
-      const gradeVal = document.querySelector('#mp-grade')?.value || '3학년';
-      const majorVal = document.querySelector('#mp-major-input')?.value.trim() || '컴퓨터공학과';
-      const careerVal = document.querySelector('#mp-career')?.value.trim() || '프론트엔드 개발자';
+      const nameVal = document.querySelector('#mp-name')?.value.trim() || '사용자';
+      const gradeVal = document.querySelector('#mp-grade')?.value || '선택 안됨';
+      const majorVal = document.querySelector('#mp-major-input')?.value.trim() || '선택 안됨';
+      const careerVal = document.querySelector('#mp-career')?.value.trim() || '선택 안됨';
 
       saveProfileMeta({ grade: gradeVal, major: majorVal });
-      try { sessionStorage.setItem('suon_display_name', nameVal); } catch {}
+      try {
+        sessionStorage.setItem('suon_display_name', nameVal);
+        sessionStorage.setItem('suon_grade', gradeVal);
+        sessionStorage.setItem('suon_major', majorVal);
+        sessionStorage.setItem('suon_career', careerVal);
+      } catch {}
 
       const auth = window.SuonAuth?.getAuth?.() || {};
-      if (auth.token) {
+      if (auth.token && !auth.token.startsWith('local-token-')) {
+        try {
+          await fetch(`${API_BASE}/users/me/profile`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${auth.token}`
+            },
+            body: JSON.stringify({ 
+              name: nameVal,
+              grade: gradeVal === '선택 안됨' ? '' : gradeVal,
+              major: majorVal === '선택 안됨' ? '' : majorVal 
+            })
+          });
+        } catch {}
         try {
           const res = await fetch(`${API_BASE}/users/me/career`, {
             method: 'PATCH',
@@ -608,24 +587,19 @@
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${auth.token}`
             },
-            body: JSON.stringify({ career: careerVal })
+            body: JSON.stringify({ career: careerVal === '선택 안됨' ? '' : careerVal })
           });
           if (res.ok) {
             const updated = await res.json();
-            sessionStorage.setItem('suon_career', updated.career || careerVal);
-          } else {
-            sessionStorage.setItem('suon_career', careerVal);
+            if (updated?.career) sessionStorage.setItem('suon_career', updated.career);
           }
-        } catch {
-          sessionStorage.setItem('suon_career', careerVal);
-        }
-      } else {
-        try { localStorage.setItem(CAREER_KEY, careerVal); } catch {}
+        } catch {}
       }
 
       isEditingProfile = false;
       draftMajor = '';
       syncSidebarProfile();
+      window.syncAuthUI?.();
       getCtx()?.render?.();
       showToast('프로필과 목표 진로를 저장했습니다.');
     });
@@ -638,7 +612,9 @@
     render,
     bindEvents,
     syncSidebarProfile,
+    resetMyPageState,
     isReminderEnabled,
-    renderDeadlineBanner
+    renderDeadlineBanner,
+    SUWON_MAJORS
   };
 })();

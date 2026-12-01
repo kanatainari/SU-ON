@@ -1,4 +1,4 @@
-/* SU:ON — Full-stack integrated client (Auth, Program States, Career Popover, Todos, Records & Files, Guides). */
+/* SU:ON — Full-stack integrated client (Supabase Backend Auth, Signup Page, Career Popover, Program States, Todos, Records & Files, Guides). */
 (() => {
  'use strict';
  const D=window.SuonData, $=s=>document.querySelector(s), KEY='suon.prototype.v1';
@@ -13,12 +13,21 @@
  const full=s=>s.replaceAll('-','.');
  const range=(a,b)=>a===b?full(a):`${full(a)} – ${full(b)}`;
  const monthKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+
+ const isLoggedInSession = () => Boolean(sessionStorage.getItem('suon_token'));
  let today=D.today, storageOK=true, state=clone(D.initialState);
- try {
-   const saved=JSON.parse(localStorage.getItem(KEY)||'null');
-   if(saved?.version===1 && ['liked','applied','stars','completed','todos'].every(k=>Array.isArray(saved[k])) && saved.notes && typeof saved.notes==='object') state={...state,...saved};
-   localStorage.setItem(KEY,JSON.stringify(state));
- } catch {storageOK=false;}
+ if (!isLoggedInSession()) {
+   window.SuonMyPage?.resetMyPageState?.();
+   state = clone(D.initialState);
+   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { storageOK = false; }
+ } else {
+   try {
+     const saved=JSON.parse(localStorage.getItem(KEY)||'null');
+     if(saved?.version===1 && ['liked','applied','stars','completed','todos'].every(k=>Array.isArray(saved[k])) && saved.notes && typeof saved.notes==='object') state={...state,...saved};
+     localStorage.setItem(KEY,JSON.stringify(state));
+   } catch {storageOK=false;}
+ }
+
  let page='home', tab='liked', query='', selectedKeywords=[], orMode=false, sort='newest', showLiked=false, allGuides=false, guideQuery='', onlyStars=false;
  let calendarMonth=new Date(parse(today).getFullYear(),parse(today).getMonth(),1), miniMonth=new Date(calendarMonth), selectedDay=today, miniDay=today;
  let modal=null, toastTimer, lastFocus=null, recordDirty=false;
@@ -33,9 +42,9 @@
 
  let majorRevision=0;
  const normalizeMajor=value=>String(value??'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
- const majorOptions=[...D.guides,...D.unpublishedMajors];
+ const majorOptions=[...D.guides,...(D.unpublishedMajors||[])];
  const majorColleges=new Map(D.guides.map(guide=>[guide.collegeId,guide.collegeName]));
- const majorKeys=major=>[major.id,major.name,...major.aliases].filter(Boolean);
+ const majorKeys=major=>[major.id,major.name,...(major.aliases||[])].filter(Boolean);
  function resolveMajor(value){
    const key=normalizeMajor(value);
    if(!key)return null;
@@ -46,36 +55,86 @@
  function storeMajor(value){
    majorRevision++;
    const major=typeof value==='string'?value.trim():'';
-   if(major)sessionStorage.setItem('suon_major',major);
+   if(major && major!=='선택 안됨')sessionStorage.setItem('suon_major',major);
    else sessionStorage.removeItem('suon_major');
  }
  function clearAuth(){
-   for(const key of ['suon_token','suon_student_id','suon_display_name','suon_career'])sessionStorage.removeItem(key);
-   storeMajor('');
+   for(const key of ['suon_token','suon_student_id','suon_display_name','suon_grade','suon_career','suon_major'])sessionStorage.removeItem(key);
+   window.SuonMyPage?.resetMyPageState?.();
    resetGuideScope();
  }
 
  function syncAuthUI(){
    const auth = getAuth();
-   const displayName = auth.name || '김수온';
-   const careerText = auth.career || '프론트엔드 개발자';
+   const isLoggedIn = Boolean(auth.token);
+   const savedGrade = sessionStorage.getItem('suon_grade') || window.SuonMyPage?.getProfileMeta?.()?.grade || auth.grade || '';
+   const savedMajor = sessionStorage.getItem('suon_major') || window.SuonMyPage?.getProfileMeta?.()?.major || auth.major || '';
+   const savedName = sessionStorage.getItem('suon_display_name') || auth.name || '';
+   const savedCareer = sessionStorage.getItem('suon_career') || auth.career || '';
+
+   const displayName = isLoggedIn ? (savedName || '사용자') : '';
+   const gradeText = isLoggedIn ? (savedGrade || '선택 안됨') : '';
+   const majorText = isLoggedIn ? (resolveMajor(savedMajor)?.name || savedMajor || '선택 안됨') : '';
+   const careerText = isLoggedIn ? (savedCareer || '선택 안됨') : '';
+
+   const profileEl = $('#sidebar-profile') || $('.sidebar .profile');
    const profileTitle = $('#sidebar-profile-title');
    const profileSub = $('#sidebar-profile-sub');
    const careerEl = $('#sidebar-career');
+   const careerBox = careerEl?.closest('.career-box') || careerEl;
    const loginBtn = $('#login-button');
    const statusPill = $('#auth-status-pill');
 
-   if (profileTitle) profileTitle.innerHTML = `${esc(displayName)} <span>3학년</span>`;
-   if (profileSub) {
-     const majorName=resolveMajor(auth.major)?.name || auth.major;
-     profileSub.textContent=auth.studentId
-       ? `학번 ${auth.studentId} · ${majorName || '학과 미설정'}`
-       : '학과 미설정';
+   if (profileEl) {
+     profileEl.hidden = !isLoggedIn;
+     profileEl.style.display = isLoggedIn ? '' : 'none';
    }
-   if (careerEl) careerEl.innerHTML = `<span>나의 목표 진로</span><strong>${esc(careerText)} ↗</strong>`;
-   if (loginBtn) loginBtn.textContent = auth.token ? `${displayName}님 (변경/로그아웃)` : '로그인';
-   if (statusPill) statusPill.innerHTML = auth.token ? `<i></i> ${esc(auth.studentId)} 로그인됨` : '<i></i> 비로그인';
+   if (profileTitle && isLoggedIn) {
+     profileTitle.innerHTML = `${esc(displayName)} <span style="white-space:nowrap;flex-shrink:0;display:inline-block;">${esc(gradeText)}</span>`;
+   }
+   if (profileSub && isLoggedIn) profileSub.textContent = majorText;
+   if (careerBox) {
+     careerBox.hidden = !isLoggedIn;
+     careerBox.style.display = isLoggedIn ? '' : 'none';
+   }
+   if (careerEl) {
+     careerEl.hidden = !isLoggedIn;
+     careerEl.style.display = isLoggedIn ? '' : 'none';
+     careerEl.style.cursor = 'default';
+     if (isLoggedIn) careerEl.innerHTML = `<span>나의 목표 진로</span><strong>${esc(careerText)} </strong>`;
+   }
+
+   if (statusPill) {
+     statusPill.hidden = false;
+     statusPill.style.display = '';
+     if (isLoggedIn) {
+       statusPill.innerHTML = '<i style="background:#ffd447;box-shadow:0 0 0 3px rgba(255,212,71,0.28);"></i> <span style="color:#ffd447;font-weight:700;">로그인됨</span>';
+       statusPill.style.borderColor = 'rgba(255,212,71,0.55)';
+       statusPill.style.background = 'rgba(255,212,71,0.12)';
+     } else {
+       statusPill.innerHTML = '<i style="background:#94a3b8;"></i> <span style="color:#cbd5e1;">비로그인</span>';
+       statusPill.style.borderColor = '';
+       statusPill.style.background = '';
+     }
+   }
+
+   if (loginBtn) {
+     if (isLoggedIn) {
+       loginBtn.textContent = '로그아웃';
+       loginBtn.style.background = 'rgba(255, 255, 255, 0.14)';
+       loginBtn.style.color = '#ffffff';
+       loginBtn.style.borderColor = 'rgba(255, 255, 255, 0.45)';
+       loginBtn.style.fontWeight = '600';
+     } else {
+       loginBtn.textContent = '로그인 / 회원가입';
+       loginBtn.style.background = '#ffd447';
+       loginBtn.style.color = '#142d4e';
+       loginBtn.style.borderColor = '#ffd447';
+       loginBtn.style.fontWeight = '700';
+     }
+   }
  }
+ window.syncAuthUI = syncAuthUI;
 
  function closeCareerPopover(){
    const pop = $('#career-popover');
@@ -136,9 +195,7 @@
        if (page === 'guides') render();
        if (modal?.kind === 'guide') guideDetail(modal.id);
      }
-   } catch {
-     // 백엔드 미실행 시 기본 샘플 가이드북 유지
-   }
+   } catch {}
  }
 
  async function refreshProfile(){
@@ -147,7 +204,13 @@
    const revision=majorRevision;
    const me=await apiFetch('/users/me');
    if(getAuth().token!==token)return;
+   if(me.name)sessionStorage.setItem('suon_display_name',me.name);
+   if(me.grade)sessionStorage.setItem('suon_grade',me.grade);
    if(me.career)sessionStorage.setItem('suon_career',me.career);
+   window.SuonAuth?.saveProfileMeta?.({
+     grade: me.grade || getAuth().grade || '선택 안됨',
+     major: me.major || major || '선택 안됨'
+   });
    if(majorRevision===revision && (me.major||'')!==major){
      storeMajor(me.major);
      resetGuideScope();
@@ -245,12 +308,100 @@
        return a.deadline.localeCompare(b.deadline);
      });
  }
- function results(){const items=filteredPrograms();return `<div class="section-toolbar"><h2>프로그램 탐색 <span class="count">${items.length}</span></h2><select id="sort" aria-label="검색 결과 정렬"><option value="newest" ${sort==='newest'?'selected':''}>등록일순</option><option value="deadline" ${sort==='deadline'?'selected':''}>마감일 빠른순</option><option value="views" ${sort==='views'?'selected':''}>조회순</option></select></div><div class="program-grid">${items.length?items.map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','키워드를 줄이거나 OR 검색을 사용해 보세요.',true)}</div>`;}
- function keywordUI(){return `<div class="keyword-title"><span>관심 키워드로 찾아보세요</span><button class="text-button" data-action="clear-keywords">전체 삭제</button></div><div class="keywords">${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}</div>${selectedKeywords.length?`<div class="selected-keywords" aria-label="선택한 키워드">${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}</div>`:''}<div class="search-options"><label><input type="checkbox" id="or-mode" ${orMode?'checked':''}>선택한 키워드 중 하나 이상 포함 <small>${orMode?'OR 검색 · 하나라도 포함하면 표시':'AND 검색 · 기본값은 모든 키워드를 포함'}</small></label></div>`;}
+ function results(){const items=filteredPrograms();return `<div class="section-toolbar"><h2>프로그램 탐색 <span class="count">${items.length}</span></h2><select id="sort" aria-label="검색 결과 정렬"><option value="newest" ${sort==='newest'?'selected':''}>등록일순</option><option value="deadline" ${sort==='deadline'?'selected':''}>마감일 빠른순</option><option value="views" ${sort==='views'?'selected':''}>조회순</option></select></div><div class="program-grid">${items.length?items.map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','키워드를 줄이거나 검색 조건을 넓혀 보세요.',true)}</div>`;}
+ function keywordUI(){
+   return `<div class="keyword-title"><span>관심 키워드로 찾아보세요</span><button class="text-button" data-action="clear-keywords">전체 삭제</button></div><div class="keywords">${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}</div>${selectedKeywords.length?`<div class="selected-keywords" aria-label="선택한 키워드">${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}</div>`:''}<div class="search-options"><label><input type="checkbox" id="or-mode" ${orMode?'checked':''}>선택한 키워드 중 하나라도 포함 시 표시</label></div>`;
+ }
+
  function home(){
-   const userName = getAuth().name || '수온';
-   const reminderBanner = window.SuonMyPage?.renderDeadlineBanner?.(state, today) || '';
-   return heading('MY NEXT STEP',`${esc(userName)}님, 오늘은 어떤 경험을 쌓아볼까요?`,'나에게 맞는 비교과 프로그램을 찾고, 새로운 가능성을 만나보세요.',`<div class="heading-chip">나의 관심 분야 <strong>IT · 개발 ↗</strong></div>`)+`<div class="home-layout"><section class="content-column" aria-label="프로그램 탐색"><div class="welcome-banner"><div class="eyebrow">MAKE YOUR OWN POSSIBILITY</div><h2>오늘의 작은 도전이,<br>내일의 나를 만드니까.</h2><p>${esc(userName)}님의 다음 한 걸음, SU:ON이 함께할게요.</p><div class="banner-art" aria-hidden="true"><div class="orbit"></div><div class="orbit two"></div><span class="banner-star">✳</span><i class="banner-dot"></i></div></div><div class="panel search-panel"><form class="search-box" id="search-form">${icon('search')}<input id="program-search" type="search" value="${esc(query)}" placeholder="어떤 프로그램을 찾고 있나요?" aria-label="프로그램명 또는 키워드 검색"><button class="primary-button" type="submit">검색</button></form><div id="keyword-controls">${keywordUI()}</div></div><div id="program-results" aria-live="polite">${results()}</div></section><aside class="right-column" aria-label="일정 및 할 일"><section class="panel mini-calendar" id="mini-calendar">${miniCalendar()}</section><section class="panel todo-panel" id="home-todos">${homeTodos()}</section><section class="tip-panel"><div class="eyebrow">A LITTLE REMINDER</div><strong>경험을 기록하면, 성장도 보여요 ✧</strong><p>참여한 프로그램의 메모와 파일을<br>비교과 로드맵에 차곡차곡 모아보세요.</p><button class="text-button" data-action="go-roadmap">나의 로드맵 보러 가기 ↗</button></section></aside></div>`;
+   const auth = getAuth();
+   const isLoggedIn = Boolean(auth.token);
+   const userName = auth.name || '사용자';
+   const homeTitle = isLoggedIn
+     ? `${esc(userName)}님, 오늘은 어떤 경험을 쌓아볼까요?`
+     : '환영합니다, 오늘은 어떤 경험을 쌓아볼까요?';
+   const bannerSub = isLoggedIn
+     ? `${esc(userName)}님의 다음 한 걸음, SU:ON이 함께할게요.`
+     : 'SU:ON과 함께 나만의 다음 한 걸음을 시작해 보세요.';
+   const reminderBanner = isLoggedIn ? (window.SuonMyPage?.renderDeadlineBanner?.(state, today) || '') : '';
+   return heading('MY NEXT STEP',homeTitle,'나에게 맞는 비교과 프로그램을 찾고, 새로운 가능성을 만나보세요.')+reminderBanner+`<div class="home-layout"><section class="content-column" aria-label="프로그램 탐색"><div class="welcome-banner"><div class="eyebrow">MAKE YOUR OWN POSSIBILITY</div><h2>오늘의 작은 도전이,<br>내일의 나를 만드니까.</h2><p>${bannerSub}</p><div class="banner-art" aria-hidden="true"><div class="orbit"></div><div class="orbit two"></div><span class="banner-star">✳</span><i class="banner-dot"></i></div></div><div class="panel search-panel"><form class="search-box" id="search-form">${icon('search')}<input id="program-search" type="search" value="${esc(query)}" placeholder="어떤 프로그램을 찾고 있나요?" aria-label="프로그램명 또는 키워드 검색"><button class="primary-button" type="submit">검색</button></form><div id="keyword-controls">${keywordUI()}</div></div><div id="program-results" aria-live="polite">${results()}</div></section><aside class="right-column" aria-label="일정 및 할 일">
+  <section class="panel mini-calendar" id="mini-calendar">${miniCalendar()}</section>
+  <section class="panel todo-panel" id="home-todos">${homeTodos()}</section>
+  <section class="panel" aria-label="관련 사이트 바로가기" style="padding:18px 20px;">
+    <div class="panel-title" style="margin-bottom:10px;">
+      <h2>관련 사이트 바로가기</h2>
+    </div>
+    <div style="display:grid;gap:8px;">
+      <a href="https://www.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+        <span>수원대학교 홈페이지</span><span>↗</span>
+      </a>
+      <a href="https://portal.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+        <span>수원대 통합정보시스템(포털)</span><span>↗</span>
+      </a>
+      <a href="https://canvas.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+        <span>수원대 이러닝 (Canvas)</span><span>↗</span>
+      </a>
+      <a href="https://lib.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+        <span>수원대학교 중앙도서관</span><span>↗</span>
+      </a>
+    </div>
+  </section>
+  <section class="tip-panel">
+    <div class="eyebrow">A LITTLE REMINDER</div>
+    <strong>경험을 기록하면, 성장도 보여요 ✧</strong>
+    <p>참여한 프로그램의 메모와 파일을<br>비교과 로드맵에 차곡차곡 모아보세요.</p>
+    <button class="text-button" data-action="go-roadmap">나의 로드맵 보러 가기 ↗</button>
+  </section>
+</aside></div>`;
+ }
+
+ function signupPage(){
+   const majors = window.SuonMyPage?.SUWON_MAJORS || ['컴퓨터공학과', '경영학과', '간호학과', '자유전공학부'];
+   return heading('SIGN UP','SU:ON 회원가입','학번과 기본 프로필을 입력하면 나만의 비교과 관리와 맞춤 진로 추천을 바로 이용할 수 있어요.')+`
+     <section class="panel" style="max-width:560px;margin:0 auto;padding:28px 30px;">
+       <form id="signup-form" style="display:grid;gap:14px;">
+         <div>
+           <label class="form-label" for="signup-student-id">학번 <span style="color:#b91c1c;">*</span></label>
+           <input class="form-input" id="signup-student-id" name="student_id" inputmode="numeric" pattern="[0-9]+" maxlength="15" required placeholder="예: 202612345">
+         </div>
+         <div>
+           <label class="form-label" for="signup-password">비밀번호 <span style="color:#b91c1c;">*</span></label>
+           <input class="form-input" type="password" id="signup-password" name="password" minlength="4" maxlength="50" required placeholder="비밀번호를 입력해 주세요">
+         </div>
+         <div>
+           <label class="form-label" for="signup-name">이름 <span style="color:#b91c1c;">*</span></label>
+           <input class="form-input" id="signup-name" name="name" maxlength="20" required placeholder="예: 김수온">
+         </div>
+         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+           <div>
+             <label class="form-label" for="signup-grade">학년</label>
+             <select class="form-input" id="signup-grade" name="grade">
+               <option value="선택 안됨">선택 안됨</option>
+               <option value="1학년">1학년</option>
+               <option value="2학년">2학년</option>
+               <option value="3학년">3학년</option>
+               <option value="4학년">4학년</option>
+             </select>
+           </div>
+           <div style="position:relative;">
+             <label class="form-label" for="signup-major">학과 · 학부</label>
+             <input class="form-input" id="signup-major" name="major" autocomplete="off" maxlength="50" placeholder="클릭하거나 학과명을 입력하세요 (예: 컴퓨터공학과)">
+             <div id="signup-major-dropdown" hidden style="position:absolute;top:100%;left:0;right:0;z-index:30;max-height:220px;overflow-y:auto;margin-top:4px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 24px rgba(15,23,42,.12);"></div>
+           </div>
+         </div>
+         <div>
+           <label class="form-label" for="signup-career">목표 진로</label>
+           <input class="form-input" id="signup-career" name="career" maxlength="100" placeholder="예: 프론트엔드 개발자 (나중에 마이페이지에서도 설정 가능)">
+         </div>
+
+         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <button type="button" class="secondary-button" data-action="go-home">홈으로 돌아가기</button>
+          <button type="button" class="secondary-button" data-action="open-login">이미 계정이 있어요 (로그인)</button>
+          <button type="submit" class="primary-button">회원가입 완료</button>
+         </div>
+       </form>
+     </section>
+   `;
  }
  function gridDates(month){const first=new Date(month.getFullYear(),month.getMonth(),1),length=new Date(month.getFullYear(),month.getMonth()+1,0).getDate();const slots=Math.ceil((first.getDay()+length)/7)*7;return Array.from({length:slots},(_,i)=>new Date(month.getFullYear(),month.getMonth(),i-first.getDay()+1));}
  const weekdays=['일','월','화','수','목','금','토'];
@@ -288,7 +439,7 @@
  }
  function guideCards(scope=guideScope()){
    const q=normalizeMajor(guideQuery);
-   const items=scope.ordered.filter(g=>[g.name,g.en,g.collegeName,...g.aliases].some(value=>normalizeMajor(value).includes(q)));
+   const items=scope.ordered.filter(g=>[g.name,g.en,g.collegeName,...(g.aliases||[])].some(value=>normalizeMajor(value).includes(q)));
    if(!items.length)return empty('검색한 전공을 찾지 못했어요','전공명, 영문명 또는 단과대학명으로 다시 검색해 보세요.');
    return items.map(g=>{
      const isMine=g.id===scope.mine?.id;
@@ -306,9 +457,9 @@
    const setupButton=!auth.token?'<button class="secondary-button" data-action="major-settings">학과 설정</button>':'';
    const unpublished=auth.token&&major&&!major.pageUrl?'<p class="info-note">나의 전공 가이드북은 아직 공개되지 않았어요.</p>':'';
    const profile=auth.token?`<div class="guide-major-profile panel">
-     <div><div class="muted">나의 전공</div><strong>${esc(major?.name||auth.major||'학과 미설정')}</strong>
+     <div><div class="muted">나의 전공</div><strong>${esc(major?.name||auth.major||'선택 안됨')}</strong>
      <span class="muted">${esc(college?.collegeName||'단과대학 미확인')}</span></div>
-     <button type="button" class="secondary-button" data-action="major-settings">${auth.major?'학과 변경':'학과 설정'}</button>
+     <button type="button" class="secondary-button" data-action="major-settings">${auth.major && auth.major!=='선택 안됨'?'학과 변경':'학과 설정'}</button>
    </div>`:'';
    return heading('MAJOR GUIDEBOOK','전공 가이드북','전공의 이해부터 진로 탐색까지, 나에게 필요한 방향을 찾아보세요.')+
      `${profile}<div class="guide-intro"><div><h2>${title}</h2><p>${description}</p></div>${scopeButton}${setupButton}</div>
@@ -341,22 +492,32 @@
  function render(){
   $('#navigation').innerHTML=pages.map(([id,name])=>`<a href="#${id}" class="${id===page?'active':''}" ${id===page?'aria-current="page"':''}><span class="nav-icon">${icon(id)}</span>${name}</a>`).join('');
   const foundPage=pages.find(p=>p[0]===page);
-  const name=page==='mypage'?'마이페이지':(foundPage?foundPage[1]:'홈');
+  const name=page==='mypage'?'마이페이지':page==='signup'?'회원가입':(foundPage?foundPage[1]:'홈');
   $('#breadcrumb').textContent=name;
   document.title=`${name} · SU:ON`;
   const pageView = page === 'mypage' && window.SuonMyPage
     ? () => window.SuonMyPage.render({ state, attachments, render })
-    : ({home,programs:myPrograms,calendar,guides,roadmap}[page]||home);
+    : ({home,programs:myPrograms,calendar,guides,roadmap,signup:signupPage}[page]||home);
   $('#main').innerHTML=(!storageOK?'<div class="storage-warning" role="status">이 브라우저는 로컬 저장을 허용하지 않습니다. 변경 내용은 현재 실행 중에만 유지됩니다.</div>':'')+pageView();
   syncAuthUI();
 }
  function syncSidebar(){const open=$('#sidebar').classList.contains('open');$('#sidebar').inert=window.matchMedia('(max-width:700px)').matches&&!open;$('#menu-toggle').setAttribute('aria-expanded',String(open));$('#menu-toggle').setAttribute('aria-label',open?'메뉴 닫기':'메뉴 열기');}
- function navigate(){const next=location.hash.slice(1)||'home';page=pages.some(p=>p[0]===next||next==='mypage')?next:'home';closeModal(true);closeCareerPopover();$('#sidebar').classList.remove('open');syncSidebar();render();window.scrollTo(0,0);}
+ function navigate(){
+   const next=location.hash.slice(1)||'home';
+   if (next === 'signup' && getAuth().token) {
+     toast('이미 가입된 회원입니다.');
+     location.hash = '#home';
+     return;
+   }
+   page=pages.some(p=>p[0]===next||next==='mypage'||next==='signup')?next:'home';
+   closeModal(true);closeCareerPopover();$('#sidebar').classList.remove('open');syncSidebar();render();window.scrollTo(0,0);
+ }
  function openModal(kind,id,content,title){closeCareerPopover();lastFocus=document.activeElement;modal={kind,id};$('#dialog-content').innerHTML=`<div class="modal-header"><h2 id="modal-title">${title}</h2><button class="icon-button" data-action="close-modal" aria-label="닫기">×</button></div><div class="modal-content">${content}</div>`;$('#detail-dialog').setAttribute('aria-labelledby','modal-title');if(!$('#detail-dialog').open)$('#detail-dialog').showModal();}
  function revokeURLs(){objectURLs.forEach(u=>URL.revokeObjectURL(u));objectURLs=[];}
 
  async function syncNoteToServer(programId, noteValue) {
-   if (!getAuth().token) return;
+   const token = getAuth().token;
+   if (!token) return;
    try {
      await apiFetch(`/me/records/${Number(programId)}/note`, {
        method: 'PUT',
@@ -416,30 +577,23 @@
    if(!p||!isRoadmapAvailable(p))return;
    saveDraft();
    recordDirty=false;
-   const isLoggedIn = Boolean(getAuth().token);
-   const storageNotice = isLoggedIn
-     ? '로그인 상태이므로 경험 메모와 증빙 파일이 백엔드 서버 데이터베이스에 안전하게 저장됩니다.'
-     : (filePersistent ? '비로그인 상태이므로 첨부파일은 이 브라우저의 IndexedDB에만 임시 보관됩니다.' : '이 환경에서는 파일 영구 저장이 지원되지 않습니다.');
+   const isServerLoggedIn = Boolean(getAuth().token);
+   const storageNotice = isServerLoggedIn
+     ? '로그인 상태이므로 경험 메모와 증빙 파일이 서버 데이터베이스에 안전하게 저장됩니다.'
+     : (filePersistent ? '첨부파일은 이 브라우저의 IndexedDB에 보관됩니다.' : '이 환경에서는 파일 영구 저장이 지원되지 않습니다.');
    const subMeta = p.hasExactProgramPeriod ? `${p.org} · ${full(p.start)} 시작` : `${p.org} · 운영 일정 공지 확인`;
    openModal('record',p.id,`<div class="program-org">${subMeta}</div><h3>${p.title}</h3><div class="section-toolbar"><span class="status-pill">${status(p)}</span><button class="secondary-button ${has('stars',p.id)?'selected':''}" data-action="star" data-id="${p.id}" aria-pressed="${has('stars',p.id)}">${has('stars',p.id)?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button></div><label class="inline-check"><input type="checkbox" id="record-completed" data-id="${p.id}" ${has('completed',p.id)?'checked':''}>이 프로그램을 이수 완료로 표시</label><form id="note-form"><label class="form-label" for="record-note">나의 경험 메모</label><textarea class="form-input" id="record-note" maxlength="20000" placeholder="무엇을 배웠나요? 다음에는 어떤 도전을 하고 싶나요?">${esc(state.notes[p.id]||'')}</textarea><div style="margin-top:10px"><button class="primary-button" type="submit">메모 저장</button><span class="saved-indicator" id="note-indicator">닫을 때도 변경 내용을 저장합니다.</span></div></form><label class="form-label" for="record-files">경험을 증명하는 파일</label><div class="upload-area"><input type="file" id="record-files" multiple><p style="font-size:10px;margin-bottom:0">파일당 최대 10 MB · 전체 최대 40 MB</p></div><div class="file-list" id="record-file-list">${fileRows(p.id)}</div><p class="demo-notice" id="file-storage-note">${storageNotice}</p>`,'나의 상세 기록');
  }
 
  async function toggle(key, id) {
    id = Number(id);
-   const endpointMap = {
-     liked: 'like',
-     applied: 'apply',
-     completed: 'complete',
-     stars: 'star'
-   };
-
-   if (getAuth().token && endpointMap[key]) {
+   const endpointMap = { liked: 'like', applied: 'apply', completed: 'complete', stars: 'star' };
+   const token = getAuth().token;
+   if (token && endpointMap[key]) {
      try {
        const res = await apiFetch(`/me/programs/${id}/${endpointMap[key]}`, { method: 'POST' });
        const active = Boolean(res[key === 'stars' ? 'starred' : key]);
-       state[key] = active
-         ? [...new Set([...state[key], id])]
-         : state[key].filter(x => x !== id);
+       state[key] = active ? [...new Set([...state[key], id])] : state[key].filter(x => x !== id);
        save();
        return;
      } catch (err) {
@@ -447,7 +601,6 @@
        return;
      }
    }
-
    state[key] = has(key, id) ? state[key].filter(x => x !== id) : [...state[key], id];
    save();
  }
@@ -465,33 +618,23 @@
    const files=Array.from(input.files);
    if(!files.length)return;
    input.disabled=true;
+   const token = getAuth().token;
 
-   if (getAuth().token) {
+   if (token) {
      let added = 0;
      for (const file of files) {
-       if (file.size > 10 * 1024 * 1024) {
-         toast(`${file.name}: 10 MB를 초과했습니다.`);
-         continue;
-       }
+       if (file.size > 10 * 1024 * 1024) { toast(`${file.name}: 10 MB를 초과했습니다.`); continue; }
        const formData = new FormData();
        formData.append('file', file);
        try {
-         const uploaded = await apiFetch(`/me/records/${id}/files`, {
-           method: 'POST',
-           body: formData
-         });
+         const uploaded = await apiFetch(`/me/records/${id}/files`, { method: 'POST', body: formData });
          attachments.push(uploaded);
          added++;
        } catch (err) {
          toast(err.message);
        }
      }
-     if (modal?.kind === 'record' && modal.id === id) {
-       saveDraft();
-       record(id);
-     } else {
-       render();
-     }
+     if (modal?.kind === 'record' && modal.id === id) { saveDraft(); record(id); } else { render(); }
      if (added) toast(`${added}개 파일이 서버에 업로드되었습니다.`);
      return;
    }
@@ -503,15 +646,13 @@
  async function deleteFile(id){
    const file=attachments.find(f=>f.id===id);
    if(!file)return;
+   const token = getAuth().token;
 
-   if (getAuth().token) {
+   if (token) {
      try {
        await apiFetch(`/me/records/files/${encodeURIComponent(id)}`, { method: 'DELETE' });
        attachments = attachments.filter(f => f.id !== id);
-       if (modal?.kind === 'record') {
-         saveDraft();
-         $('#record-file-list').innerHTML = fileRows(modal.id);
-       }
+       if (modal?.kind === 'record') { saveDraft(); $('#record-file-list').innerHTML = fileRows(modal.id); }
        toast('서버에서 첨부파일을 삭제했습니다.');
      } catch (err) {
        toast(err.message);
@@ -522,7 +663,7 @@
    try{await persistFile(file,true);}catch{toast('파일 삭제를 저장하지 못했습니다. 다시 시도해 주세요.');return;}attachments=attachments.filter(f=>f.id!==id);if(modal?.kind==='record'){saveDraft();$('#record-file-list').innerHTML=fileRows(modal.id);}toast('첨부파일을 삭제했습니다.');
  }
 
- function help(){openModal('help',null,`<h3>반가워요, SU:ON입니다.</h3><p>비교과 탐색부터 성장 기록까지 직접 체험하는 캠퍼스 활동 플랫폼입니다.</p><ul class="modal-list"><li>찜·신청 표시: 홈, 나의 프로그램, 캘린더, 로드맵에 연동</li><li>로드맵: 신청 표시 + 운영 시작일이 지난 프로그램(일정 미확인 공지 포함)</li><li>학번 로그인 시: 찜·신청·목표 진로·할 일·메모·증빙 파일이 모두 서버 DB에 저장</li></ul><button class="primary-button" data-action="close-modal">둘러보기 시작</button>`,'이용 안내');}
+ function help(){openModal('help',null,`<h3>반가워요, SU:ON입니다.</h3><p>비교과 탐색부터 성장 기록까지 직접 체험하는 캠퍼스 활동 플랫폼입니다.</p><ul class="modal-list"><li>찜·신청 표시: 홈, 나의 프로그램, 캘린더, 로드맵에 연동</li><li>로드맵: 신청 표시 + 운영 시작일이 지난 프로그램(일정 미확인 공지 포함)</li><li>회원가입 또는 로그인 후 마이페이지에서 학년·학과·목표 진로를 설정할 수 있습니다.</li></ul><button class="primary-button" data-action="close-modal">둘러보기 시작</button>`,'이용 안내');}
 
  function majorSelectOptions(collegeId,search='',selected=''){
    const key=normalizeMajor(search);
@@ -531,41 +672,29 @@
    return '<option value="">학과를 선택해 주세요</option>'+options.map(major=>
      `<option value="${esc(major.name)}" ${major.name===selected?'selected':''}>${esc(major.name)}</option>`).join('');
  }
- function openMajorModal(){
-   const auth=getAuth();
-   if(!auth.token){openLoginModal();return;}
-   const current=resolveMajor(auth.major);
-   const collegeId=current?.collegeId||'';
-   const collegeOptions=[...majorColleges].map(([id,name])=>
-     `<option value="${esc(id)}" ${id===collegeId?'selected':''}>${esc(name)}</option>`).join('');
-   openModal('major',null,`<form id="major-form">
-     <label class="form-label" for="major-college">단과대학 선택</label>
-     <select class="form-input" id="major-college" required><option value="">단과대학을 선택해 주세요</option>${collegeOptions}</select>
-     <label class="form-label" for="major-search">학과 검색</label>
-     <input class="form-input" type="search" id="major-search" placeholder="학과명으로 검색" autocomplete="off" ${collegeId?'':'disabled'}>
-     <label class="form-label" for="major-choice">학과 선택</label>
-     <select class="form-input" id="major-choice" required ${collegeId?'':'disabled'}>${majorSelectOptions(collegeId,'',current?.name)}</select>
-     <p id="major-error" role="alert" hidden></p>
-     <div class="modal-actions"><button class="secondary-button" type="button" data-action="close-modal">취소</button>
-     <button class="primary-button" type="submit">${auth.major?'변경하기':'학과 저장'}</button></div></form>`,auth.major?'나의 학과 변경':'소속 학과 설정');
-   $('#major-college').focus();
- }
 
  function openLoginModal(){
    const auth = getAuth();
    openModal('login', null, `
+     ${!auth.token ? `
+       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:14px;border-radius:10px;background:#f0f6ff;border:1px solid #bfdbfe;">
+         <span style="font-size:13px;color:#1e3a8a;font-weight:600;">처음 오셨나요? 계정을 먼저 만들어 주세요.</span>
+         <button type="button" class="primary-button" data-action="go-signup" style="padding:6px 12px;font-size:13px;white-space:nowrap;">회원가입 →</button>
+       </div>
+     ` : ''}
      <form id="login-form">
        <label class="form-label" for="login-student-id">학번</label>
-       <input class="form-input" id="login-student-id" name="student_id" inputmode="numeric" pattern="[0-9]+" maxlength="15" required value="${esc(auth.studentId)}" placeholder="예: 202312345">
-       <label class="form-label" for="login-name">이름 (화면 표시용)</label>
-       <input class="form-input" id="login-name" name="name" maxlength="20" required value="${esc(auth.name)}" placeholder="예: 김수온">
-       <p class="demo-notice">입력하신 학번만 데이터베이스에 저장되며, 이름은 현재 화면 표시용으로만 사용되고 서버에 저장되지 않습니다.</p>
+       <input class="form-input" id="login-student-id" name="student_id" inputmode="numeric" pattern="[0-9]+" maxlength="15" required value="${esc(auth.studentId)}" placeholder="예: 202612345">
+       <label class="form-label" for="login-password">비밀번호</label>
+       <input class="form-input" type="password" id="login-password" name="password" required placeholder="비밀번호를 입력해 주세요">
        <div class="modal-actions">
-         ${auth.token ? '<button type="button" class="secondary-button" data-action="major-settings">학과 설정</button><button type="button" class="secondary-button" data-action="logout">로그아웃</button>' : '<button type="button" class="secondary-button" data-action="close-modal">취소</button>'}
+         ${auth.token
+           ? '<button type="button" class="secondary-button" data-action="major-settings">학과 설정</button><button type="button" class="secondary-button" data-action="logout">로그아웃</button>'
+           : '<button type="button" class="secondary-button" data-action="go-signup">회원가입 페이지로 이동</button>'}
          <button class="primary-button" type="submit">로그인</button>
        </div>
      </form>
-   `, 'SU:ON 간편 로그인');
+   `, 'SU:ON 로그인');
    setTimeout(() => $('#login-student-id')?.focus(), 30);
  }
 
@@ -584,21 +713,18 @@
    else if(a==='calendar-day'||a==='date-todos'){selectedDay=b.dataset.date;calendarMonth=new Date(parse(selectedDay).getFullYear(),parse(selectedDay).getMonth(),1);render();if(a==='date-todos')$('#month-todos').scrollIntoView({block:'nearest'});}
    else if(a==='go-calendar'){calendarMonth=new Date(miniMonth);selectedDay=miniDay;location.hash='calendar';}
    else if(a==='go-roadmap')location.hash='roadmap';
+   else if(a==='go-signup'){closeModal(true);location.hash='signup';}
+   else if(a==='open-login')openLoginModal();
    else if(a==='add-todo')todoForm(null,b.dataset.date);
    else if(a==='edit-todo')todoForm(id);
    else if(a==='delete-todo'){
-     if (getAuth().token) {
-       try {
-         await apiFetch(`/me/todos/${encodeURIComponent(id)}`, { method: 'DELETE' });
-       } catch (err) {
-         toast(err.message);
-         return;
-       }
+     const token = getAuth().token;
+     if (token) {
+       try { await apiFetch(`/me/todos/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+       catch (err) { toast(err.message); return; }
      }
      state.todos=state.todos.filter(t=>t.id!==id);
-     save();
-     render();
-     toast('할 일을 삭제했습니다.');
+     save();render();toast('할 일을 삭제했습니다.');
    }
    else if(a==='close-modal')closeModal();
    else if(a==='major-settings')openMajorModal();
@@ -614,17 +740,67 @@
    else if(a==='star'){saveDraft();await toggle('stars',id);refreshState();}
    else if(a==='record')record(id);
    else if(a==='delete-file')await deleteFile(id);
-   else if(a==='toggle-career-popover')toggleCareerPopover();
    else if(a==='close-career-popover')closeCareerPopover();
    else if(a==='logout'){
      clearAuth();
      state = clone(D.initialState);
      attachments = [];
      save();
-     closeModal();
-     toast('로그아웃되었습니다.');
+     closeModal(true);
+     location.hash = '#home';
+     page = 'home';
+     render();
+     toast('로그아웃되어 홈 화면으로 돌아왔습니다.');
    }
  });
+
+ function renderSignupMajorDropdown(keyword = '') {
+  const input = document.getElementById('signup-major');
+  const box = document.getElementById('signup-major-dropdown');
+  if (!input || !box) return;
+
+  const majors = window.SuonMyPage?.SUWON_MAJORS || ['컴퓨터공학과', '경영학과', '간호학과', '자유전공학부'];
+  const q = keyword.trim().toLowerCase();
+  const filtered = q ? majors.filter(m => m.toLowerCase().includes(q)) : majors;
+
+  if (filtered.length === 0) {
+    box.innerHTML = `<div style="padding:10px 12px;font-size:13px;color:#64748b;">일치하는 학과가 없습니다. 직접 입력해 주세요.</div>`;
+  } else {
+    box.innerHTML = filtered.map(m => `
+      <button type="button" data-signup-major-item="${esc(m)}" style="display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:transparent;font-size:14px;color:#0f172a;cursor:pointer;">
+        ${esc(m)}
+      </button>
+    `).join('');
+  }
+  box.hidden = false;
+}
+
+document.addEventListener('focusin', e => {
+  if (e.target && e.target.id === 'signup-major') {
+    renderSignupMajorDropdown(e.target.value);
+  }
+});
+
+document.addEventListener('input', e => {
+  if (e.target && e.target.id === 'signup-major') {
+    renderSignupMajorDropdown(e.target.value);
+  }
+});
+
+document.addEventListener('click', e => {
+  const item = e.target.closest('[data-signup-major-item]');
+  if (item) {
+    const input = document.getElementById('signup-major');
+    const box = document.getElementById('signup-major-dropdown');
+    if (input) input.value = item.getAttribute('data-signup-major-item') || '';
+    if (box) box.hidden = true;
+    return;
+  }
+  if (!e.target.closest('#signup-major') && !e.target.closest('#signup-major-dropdown')) {
+    const box = document.getElementById('signup-major-dropdown');
+    if (box) box.hidden = true;
+  }
+});
 
  document.addEventListener('submit',async e=>{const form=e.target;if(form.id==='search-form'){e.preventDefault();query=$('#program-search').value;$('#program-results').innerHTML=results();}
    else if(form.id==='guide-search-form'){e.preventDefault();guideQuery=$('#guide-search').value;$('#guide-results').innerHTML=guideCards();}
@@ -634,30 +810,21 @@
      if(!text){$('#todo-text').setCustomValidity('할 일을 입력해 주세요.');$('#todo-text').reportValidity();return;}
      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
 
-     if (getAuth().token) {
+     const token = getAuth().token;
+     if (token) {
        try {
          if (modal.id) {
            const updated = await apiFetch(`/me/todos/${encodeURIComponent(modal.id)}`, {
-             method: 'PATCH',
-             body: JSON.stringify({ text, date })
+             method: 'PATCH', body: JSON.stringify({ text, date })
            });
            const idx = state.todos.findIndex(t => t.id === modal.id);
            if (idx !== -1) state.todos[idx] = updated;
          } else {
-           const created = await apiFetch('/me/todos', {
-             method: 'POST',
-             body: JSON.stringify({ text, date })
-           });
+           const created = await apiFetch('/me/todos', { method: 'POST', body: JSON.stringify({ text, date }) });
            state.todos.push(created);
          }
-         save();
-         closeModal();
-         toast('할 일을 저장했습니다.');
-         return;
-       } catch (err) {
-         toast(err.message);
-         return;
-       }
+         save();closeModal();toast('할 일을 저장했습니다.');return;
+       } catch (err) { toast(err.message); return; }
      }
 
      const existing=state.todos.find(t=>t.id===modal.id);
@@ -668,22 +835,14 @@
      e.preventDefault();
      const noteVal = $('#record-note').value;
      const progId = modal.id;
-     if (getAuth().token) {
+     const token = getAuth().token;
+     if (token) {
        try {
-         await apiFetch(`/me/records/${Number(progId)}/note`, {
-           method: 'PUT',
-           body: JSON.stringify({ note: noteVal })
-         });
-         state.notes[progId] = noteVal;
-         save();
-         recordDirty = false;
+         await apiFetch(`/me/records/${Number(progId)}/note`, { method: 'PUT', body: JSON.stringify({ note: noteVal }) });
+         state.notes[progId] = noteVal;save();recordDirty = false;
          $('#note-indicator').textContent = '서버에 저장했어요.';
-         toast('메모를 서버에 저장했습니다.');
-         return;
-       } catch (err) {
-         toast(err.message);
-         return;
-       }
+         toast('메모를 서버에 저장했습니다.');return;
+       } catch (err) { toast(err.message); return; }
      }
      state.notes[progId]=noteVal;save();recordDirty=false;$('#note-indicator').textContent=storageOK?'이 브라우저에 저장했어요.':'이번 실행 중에만 보관됩니다.';toast('메모를 저장했습니다.');
    }
@@ -722,12 +881,12 @@
      const submit=form.querySelector('[type=submit]');
      if(!token||submit.disabled||!majorOptions.some(item=>item.name===major&&item.collegeId===collegeId))return;
      const error=form.querySelector('#major-error');
-     error.hidden=true;
-     submit.disabled=true;
+     error.hidden=true;submit.disabled=true;
      try{
        const user=await apiFetch('/users/me/profile',{method:'PATCH',body:JSON.stringify({major})});
        if(getAuth().token!==token)return;
        storeMajor(user.major);
+       window.SuonAuth?.saveProfileMeta?.({ grade: getAuth().grade || '선택 안됨', major: user.major || major });
        resetGuideScope();
        const modalWasOpen=form.isConnected&&$('#detail-dialog').open;
        if(modalWasOpen)closeModal(true);
@@ -735,37 +894,134 @@
        if(modalWasOpen)$('#main [data-action="major-settings"]')?.focus();
        toast('소속 학과를 저장했습니다.');
      }catch(err){
-       if(form.isConnected&&$('#detail-dialog').open){
-         error.textContent=err.message;
-         error.hidden=false;
-       }else toast(err.message);
+       if(form.isConnected&&$('#detail-dialog').open){error.textContent=err.message;error.hidden=false;}
+       else toast(err.message);
      }
      finally{submit.disabled=false;}
+   }
+   else if(form.id==='signup-form'){
+     e.preventDefault();
+     if (getAuth().token) {
+       toast('이미 가입된 회원입니다.');
+       location.hash = '#home';
+       return;
+     }
+     const studentId = $('#signup-student-id').value.trim();
+     const password = $('#signup-password').value;
+     const displayName = $('#signup-name').value.trim();
+     const grade = $('#signup-grade').value || '선택 안됨';
+     const major = $('#signup-major').value.trim() || '선택 안됨';
+     const career = $('#signup-career').value.trim() || '선택 안됨';
+
+     const submitBtn = form.querySelector('[type="submit"]');
+     if (submitBtn) submitBtn.disabled = true;
+
+     try {
+       const res = await fetch(`${API_BASE}/auth/register`, {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify({
+           student_id: studentId,
+           password,
+           name: displayName
+         })
+       });
+       const data = await res.json();
+       if (!res.ok) throw new Error(data.detail || '회원가입에 실패했습니다.');
+
+       sessionStorage.setItem('suon_token', data.access_token);
+       sessionStorage.setItem('suon_student_id', data.user?.student_id || studentId);
+
+       const profilePayload = {};
+       if (displayName) profilePayload.name = displayName;
+       if (grade !== '선택 안됨') profilePayload.grade = grade;
+       if (major !== '선택 안됨') profilePayload.major = major;
+       if (career !== '선택 안됨') profilePayload.career = career;
+
+       let finalName = data.user?.name || displayName || '사용자';
+       let finalMajor = data.user?.major || major;
+       let finalGrade = data.user?.grade || grade;
+       let finalCareer = data.user?.career || career;
+
+       if (Object.keys(profilePayload).length > 0) {
+         try {
+           const profRes = await fetch(`${API_BASE}/users/me/profile`, {
+             method: 'PATCH',
+             headers: {
+               'Content-Type': 'application/json',
+               'Authorization': `Bearer ${data.access_token}`
+             },
+             body: JSON.stringify(profilePayload)
+           });
+           if (profRes.ok) {
+             const updatedUser = await profRes.json();
+             finalName = updatedUser.name || finalName;
+             finalMajor = updatedUser.major || finalMajor;
+             finalGrade = updatedUser.grade || finalGrade;
+             finalCareer = updatedUser.career || finalCareer;
+           }
+         } catch {}
+       }
+
+       window.SuonAuth?.saveProfileMeta?.({ grade: finalGrade, major: finalMajor });
+       sessionStorage.setItem('suon_display_name', finalName);
+       sessionStorage.setItem('suon_grade', finalGrade);
+       sessionStorage.setItem('suon_career', finalCareer);
+       storeMajor(finalMajor);
+       resetGuideScope();
+       location.hash = '#home';
+       page = 'home';
+       render();
+       await loadRemoteUserData();
+       toast(`${finalName}님, 회원가입이 완료되었습니다!`);
+     } catch (err) {
+       toast(err.message || '회원가입 처리 중 오류가 발생했습니다.');
+     } finally {
+       if (submitBtn) submitBtn.disabled = false;
+     }
    }
    else if(form.id==='login-form'){
      e.preventDefault();
      const studentId = $('#login-student-id').value.trim();
-     const displayName = $('#login-name').value.trim();
+     const password = $('#login-password').value;
+
+     const submitBtn = form.querySelector('[type="submit"]');
+     if (submitBtn) submitBtn.disabled = true;
+
      try {
        const res = await fetch(`${API_BASE}/auth/login`, {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
-         body: JSON.stringify({ student_id: studentId })
+         body: JSON.stringify({
+           student_id: studentId,
+           password
+         })
        });
        const data = await res.json();
        if (!res.ok) throw new Error(data.detail || '로그인에 실패했습니다.');
+
+       const savedMeta = window.SuonAuth?.getProfileMeta?.() || {};
+       const grade = data.user?.grade || savedMeta.grade || '선택 안됨';
+       const major = data.user?.major || savedMeta.major || '선택 안됨';
+       const career = data.user?.career || '선택 안됨';
+       const finalName = data.user?.name || sessionStorage.getItem('suon_display_name') || '사용자';
+
+       window.SuonAuth?.saveProfileMeta?.({ grade, major });
        sessionStorage.setItem('suon_token', data.access_token);
-       sessionStorage.setItem('suon_student_id', data.user.student_id);
-       sessionStorage.setItem('suon_display_name', displayName);
-       sessionStorage.setItem('suon_career', data.user.career || '프론트엔드 개발자');
-       storeMajor(data.user.major);
+       sessionStorage.setItem('suon_student_id', data.user?.student_id || studentId);
+       sessionStorage.setItem('suon_display_name', finalName);
+       sessionStorage.setItem('suon_grade', grade);
+       sessionStorage.setItem('suon_career', career);
+       storeMajor(major);
        resetGuideScope();
        render();
        await loadRemoteUserData();
-       closeModal();
-       toast(`${displayName}님 (${data.user.student_id}) 환영합니다!`);
+       closeModal(true);
+       toast(`${finalName}님 환영합니다!`);
      } catch (err) {
-       toast(err.message || '백엔드 서버(localhost:8000) 연결을 확인해 주세요.');
+       toast(err.message || '로그인에 실패했습니다. 학번과 비밀번호를 확인해 주세요.');
+     } finally {
+       if (submitBtn) submitBtn.disabled = false;
      }
    }
  });
@@ -775,9 +1031,7 @@
    else if(el.id==='sort'){sort=el.value;$('#program-results').innerHTML=results();}
    else if(el.id==='major-college'){
      const search=$('#major-search'), select=$('#major-choice');
-     search.value='';
-     search.disabled=select.disabled=!el.value;
-     select.innerHTML=majorSelectOptions(el.value);
+     search.value='';search.disabled=select.disabled=!el.value;select.innerHTML=majorSelectOptions(el.value);
    }
    else if(el.id==='show-liked'){showLiked=el.checked;render();}
    else if(el.dataset.todo){
@@ -785,21 +1039,12 @@
      const done = el.checked;
      const t=state.todos.find(t=>t.id===todoId);
      if(!t) return;
-     if (getAuth().token) {
+     const token = getAuth().token;
+     if (token) {
        try {
-         const updated = await apiFetch(`/me/todos/${encodeURIComponent(todoId)}`, {
-           method: 'PATCH',
-           body: JSON.stringify({ done })
-         });
-         t.done = updated.done;
-         save();
-         render();
-         return;
-       } catch (err) {
-         el.checked = !done;
-         toast(err.message);
-         return;
-       }
+         const updated = await apiFetch(`/me/todos/${encodeURIComponent(todoId)}`, { method: 'PATCH', body: JSON.stringify({ done }) });
+         t.done = updated.done;save();render();return;
+       } catch (err) { el.checked = !done; toast(err.message); return; }
      }
      t.done=done;save();render();
    }
@@ -818,7 +1063,20 @@
      if($('#sidebar').classList.contains('open')){$('#sidebar').classList.remove('open');syncSidebar();$('#menu-toggle').focus();}
    }
  });
- $('#login-button')?.addEventListener('click',openLoginModal);
+ $('#login-button')?.addEventListener('click', () => {
+   if (getAuth().token) {
+     clearAuth();
+     state = clone(D.initialState);
+     attachments = [];
+     save();
+     location.hash = '#home';
+     page = 'home';
+     render();
+     toast('로그아웃되어 홈 화면으로 돌아왔습니다.');
+   } else {
+     openLoginModal();
+   }
+ });
  $('#help-button').addEventListener('click',help);
  $('#detail-dialog').addEventListener('cancel',e=>{e.preventDefault();closeModal();});
  $('#detail-dialog').addEventListener('click',e=>{if(e.target===$('#detail-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal();}});
