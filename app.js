@@ -16,6 +16,7 @@
 
  const isLoggedInSession = () => Boolean(sessionStorage.getItem('suon_token'));
  let today=D.today, storageOK=true, state=clone(D.initialState);
+
  if (!isLoggedInSession()) {
    window.SuonMyPage?.resetMyPageState?.();
    state = clone(D.initialState);
@@ -27,7 +28,7 @@
      localStorage.setItem(KEY,JSON.stringify(state));
    } catch {storageOK=false;}
  }
-
+ let catalogState='loading', noticeFilter='all', stateFilter='', siteFilter='';
  let page='home', tab='liked', query='', selectedKeywords=[], orMode=false, sort='newest', showLiked=false, allGuides=false, guideQuery='', onlyStars=false;
  let calendarMonth=new Date(parse(today).getFullYear(),parse(today).getMonth(),1), miniMonth=new Date(calendarMonth), selectedDay=today, miniDay=today;
  let modal=null, toastTimer, lastFocus=null, recordDirty=false;
@@ -270,49 +271,105 @@
  function status(p){
    if(has('completed',p.id))return '이수 완료 · 직접 표시';
    if(!p.hasExactProgramPeriod)return '일정 미확인 · 이수 확인 전';
-   return p.end<today?'운영 종료 · 이수 확인 전':'참여 중 · 이수 확인 전';
+   const label={UPCOMING:'운영 예정',ONGOING:'운영 중',COMPLETED:'운영 종료',CANCELLED:'운영 취소'}[p.activityStatus] || '운영 상태 미확인';
+   return label+' · 이수 확인 전';
  }
- function formatRecruitText(p){
-   if(!p.hasApplyPeriod && p.hasExactProgramPeriod) return '별도 신청 없음';
-   if(p.hasExactDeadline) return range(p.recruitStart||p.created, p.deadline);
-   if(p.recruitStart) return `${full(p.recruitStart)} ~ 공지 확인`;
-   return '공지 본문 참고';
+ function displayedPeriod(start,end){
+   if(!start && !end) return '미확인';
+   return start && end ? range(start,end) : `${start?full(start):'미확인'} – ${end?full(end):'미확인'}`;
  }
- function formatRunText(p){
-   return p.hasExactProgramPeriod ? range(p.start, p.end) : '상세 공지 확인';
- }
+ function formatRecruitText(p){ return p.recruitmentPeriodConflict?'출처별 모집 기간이 달라 원본 공지 확인이 필요합니다.':displayedPeriod(p.recruitStart,p.deadline); }
+ function formatRunText(p){ return displayedPeriod(p.start,p.end); }
+ const closesToday=p=>p.isOpen&&['DEADLINE_TODAY','DEADLINE_TODAY_TIME_UNKNOWN'].includes(p.recruitmentDisplay);
  function deadline(p){
-   if(p.isClosed) return `<span class="deadline closed">종료/마감</span>`;
-   if(p.needsCheck) return `<span class="deadline">공지 확인</span>`;
-   if(!p.hasApplyPeriod && p.hasExactProgramPeriod){
-     const days=Math.round((parse(p.start)-parse(today))/86400000);
-     return `<span class="deadline">${days===0?'오늘 진행':days>0?`개최 D-${days}`:'진행중'}</span>`;
-   }
-   if(!p.hasExactDeadline) return `<span class="deadline">진행중</span>`;
-   const days=Math.round((parse(p.deadline)-parse(today))/86400000);
-   return `<span class="deadline ${days<0?'closed':''}">${days<0?'모집 마감':days===0?'오늘 마감':`D-${days}`}</span>`;
+   const labels={CANCELLED:'모집 취소',CLOSED:'모집 마감',OPEN:'모집 중',UNKNOWN:'확인 필요',FIRST_COME:'선착순 모집',ALWAYS_OPEN:'상시 모집',UPCOMING:'모집 예정'};
+   const state=closesToday(p)?'오늘 마감':labels[p.recruitmentStatus] || '모집 상태 미확인';
+   const clock=closesToday(p)&&p.recruitmentDisplay==='DEADLINE_TODAY_TIME_UNKNOWN'?'<small>마감 시각 미확인</small>':'';
+   const detail=p.recruitmentStatus==='FIRST_COME'?'<small>잔여 인원 미확인</small>':'';
+   const kind=p.noticeKind==='UPDATE'?'변경 공지':p.noticeKind==='REVIEW'?'정보 확인 필요':'';
+   const tone=closesToday(p)?'is-today':p.isOpen?'is-open':p.recruitmentStatus==='UNKNOWN'?'is-unknown':p.recruitmentStatus==='CLOSED'?'is-closed':p.isClosed?'closed':'';
+   return `<span class="recruitment-badges"><span class="deadline ${tone}">${state}</span>${clock}${detail}${kind?`<small>${kind}</small>`:''}</span>`;
  }
  function programCard(p){
-   return `<article class="program-card"><div class="card-top"><div class="program-mark ${p.color}" aria-hidden="true">${p.mark}</div><div class="card-top-right">${deadline(p)}<button class="heart-button ${has('liked',p.id)?'active':''}" data-action="like" data-id="${p.id}" aria-label="${esc(p.title)} ${has('liked',p.id)?'찜 해제':'찜하기'}" aria-pressed="${has('liked',p.id)}">${has('liked',p.id)?'♥':'♡'}</button></div></div><div class="program-org">${p.org}</div><button class="program-title" data-action="detail" data-id="${p.id}">${p.title}</button><p class="program-description">${esc(p.description)}</p><div class="program-dates"><div><span>모집 기간</span>${formatRecruitText(p)}</div><div><span>운영 기간</span>${formatRunText(p)}</div></div>${tags(p.tags)}<div class="card-bottom"><span class="views">${icon('eye')} ${p.views.toLocaleString()}</span><button class="apply-button ${has('applied',p.id)?'active':''}" data-action="apply" data-id="${p.id}" aria-pressed="${has('applied',p.id)}">${has('applied',p.id)?'✓ 신청 완료로 표시됨':'＋ 신청 완료로 표시'}</button></div></article>`;
+   return `<article class="program-card"><div class="card-top"><div class="program-mark ${p.color}" aria-hidden="true">${p.mark}</div><div class="card-top-right">${deadline(p)}<button class="heart-button ${has('liked',p.id)?'active':''}" data-action="like" data-id="${p.id}" aria-label="${esc(p.title)} ${has('liked',p.id)?'찜 해제':'찜하기'}" aria-pressed="${has('liked',p.id)}">${has('liked',p.id)?'♥':'♡'}</button></div></div><div class="program-org">${esc(p.org)}</div><button class="program-title" data-action="detail" data-id="${p.id}">${esc(p.title)}</button><p class="program-description">${esc(p.description)}</p><div class="program-dates"><div><span>모집 기간</span>${formatRecruitText(p)}</div><div><span>운영 기간</span>${formatRunText(p)}</div></div>${tags(p.tags)}<div class="card-bottom"><button class="apply-button ${has('applied',p.id)?'active':''}" data-action="apply" data-id="${p.id}" aria-pressed="${has('applied',p.id)}">${has('applied',p.id)?'✓ 신청 완료로 표시됨':'＋ 신청 완료로 표시'}</button></div></article>`;
  }
  function filteredPrograms(){
    const q=query.trim().toLocaleLowerCase();
-   const isOpen=p=>!p.isClosed;
+   const priority=p=>closesToday(p)?0:p.isOpen?1:p.recruitmentStatus==='UNKNOWN'?2:p.recruitmentStatus==='CLOSED'?3:4;
    return D.programs
-     .filter(p => (!q || `${p.title} ${p.description} ${p.org} ${p.tags.join(' ')}`.toLocaleLowerCase().includes(q)) && (!selectedKeywords.length || (orMode ? selectedKeywords.some(t => p.tags.includes(t)) : selectedKeywords.every(t => p.tags.includes(t)))))
+     .filter(p => p.explorable&&(!siteFilter||p.site===siteFilter))
+     .filter(p => (noticeFilter==='all' || p.noticeKind===noticeFilter) && (!stateFilter || (stateFilter==='OPEN'?p.isOpen:p.recruitmentStatus===stateFilter)) && (!q || `${p.title} ${p.description} ${p.org} ${p.target} ${p.searchText} ${p.tags.join(' ')}`.toLocaleLowerCase().includes(q)) && (!selectedKeywords.length || (orMode ? selectedKeywords.some(t => p.tags.includes(t)) : selectedKeywords.every(t => p.tags.includes(t)))))
      .sort((a,b) => {
-       const openDiff = (isOpen(a) ? 0 : 1) - (isOpen(b) ? 0 : 1);
-       if (openDiff !== 0) return openDiff;
-       if (sort === 'views') return b.views - a.views;
+       const statusDiff = priority(a) - priority(b);
+       if (statusDiff) return statusDiff;
+       const generalDiff = Number(a.noticeKind!=='GENERAL') - Number(b.noticeKind!=='GENERAL');
+       if (generalDiff) return generalDiff;
        if (sort === 'newest') return b.created.localeCompare(a.created) || (a.orderIndex ?? 0) - (b.orderIndex ?? 0);
-       return a.deadline.localeCompare(b.deadline);
+       return (a.deadline || '9999').localeCompare(b.deadline || '9999');
      });
  }
- function results(){const items=filteredPrograms();return `<div class="section-toolbar"><h2>프로그램 탐색 <span class="count">${items.length}</span></h2><select id="sort" aria-label="검색 결과 정렬"><option value="newest" ${sort==='newest'?'selected':''}>등록일순</option><option value="deadline" ${sort==='deadline'?'selected':''}>마감일 빠른순</option><option value="views" ${sort==='views'?'selected':''}>조회순</option></select></div><div class="program-grid">${items.length?items.map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','키워드를 줄이거나 검색 조건을 넓혀 보세요.',true)}</div>`;}
- function keywordUI(){
-   return `<div class="keyword-title"><span>관심 키워드로 찾아보세요</span><button class="text-button" data-action="clear-keywords">전체 삭제</button></div><div class="keywords">${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}</div>${selectedKeywords.length?`<div class="selected-keywords" aria-label="선택한 키워드">${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}</div>`:''}<div class="search-options"><label><input type="checkbox" id="or-mode" ${orMode?'checked':''}>선택한 키워드 중 하나라도 포함 시 표시</label></div>`;
- }
 
+ let recruitmentTimer, recruitmentRefreshAt=0, refreshingRecruitment=false;
+ function scheduleRecruitmentRefresh(retry=false){
+   clearTimeout(recruitmentTimer);
+   const now=Date.now();
+   const midnight=Date.parse(`${D.todayInSeoul()}T00:00:00+09:00`)+86400000;
+   const transitions=D.programs.map(p=>Date.parse(p.recruitmentRefreshAt)).filter(t=>t>now);
+   recruitmentRefreshAt=retry?now+30000:Math.min(midnight,...transitions);
+   recruitmentTimer=setTimeout(refreshRecruitment,Math.max(0,recruitmentRefreshAt-now)+100);
+ }
+ async function refreshRecruitment(){
+   if(refreshingRecruitment)return;
+   refreshingRecruitment=true;
+   const nextDay=D.todayInSeoul();
+   const dayChanged=nextDay!==today;
+   today=nextDay;
+   try {
+     D.programs=await D.fetchPrograms(API_BASE);
+     catalogState='ready';
+     const open=modal?.kind==='detail'&&getProgram(modal.id);
+     const badge=$('#dialog-content .modal-content > .recruitment-badges');
+     if(open&&badge)badge.outerHTML=deadline(open);
+     if(page==='home'&&$('#program-results')&&!dayChanged)$('#program-results').innerHTML=results();
+     else render();
+     scheduleRecruitmentRefresh();
+   } catch {
+     scheduleRecruitmentRefresh(true);
+   } finally {
+     refreshingRecruitment=false;
+   }
+ }
+ async function loadPrograms(){
+   catalogState='loading';
+   render();
+   try {
+     D.programs=await D.fetchPrograms(API_BASE);
+     catalogState='ready';
+     scheduleRecruitmentRefresh();
+   } catch {
+     catalogState='error';
+   }
+   if(!modal) render();
+ }
+ function catalogMessage(){
+   if(catalogState==='loading') return empty('프로그램을 불러오는 중이에요','');
+   if(catalogState==='error') return empty('프로그램을 불러오지 못했어요','서버 연결을 확인하고 다시 시도해 주세요.')+'<button class="secondary-button" data-action="retry-programs">다시 시도</button>';
+   return '';
+ }
+ function results(){
+   if(catalogState!=='ready') return catalogMessage();
+   if(!D.programs.length) return empty('등록된 프로그램이 없어요','');
+   const items=filteredPrograms();
+   const options=(values,current)=>Object.entries(values).map(([key,label])=>`<option value="${esc(key)}" ${key===current?'selected':''}>${esc(label)}</option>`).join('');
+   const sites=Object.fromEntries([...new Set(D.programs.map(p=>p.site).filter(Boolean))].map(site=>[site,site]));
+   return `<div class="section-toolbar"><h2>프로그램 탐색 <span class="count">${items.length}</span></h2><div>
+   <select id="notice-filter" aria-label="공지 종류">${options({all:'전체 공지',GENERAL:'일반 프로그램',REVIEW:'확인 필요',UPDATE:'변경 공지'},noticeFilter)}</select>
+   <select id="site-filter" aria-label="출처">${options({'':'전체 출처',...sites},siteFilter)}</select>
+   <select id="recruit-filter" aria-label="모집 상태">${options({'':'전체 모집 상태',OPEN:'모집 중',FIRST_COME:'선착순',ALWAYS_OPEN:'상시',UPCOMING:'예정',CLOSED:'마감',CANCELLED:'취소',UNKNOWN:'미확인'},stateFilter)}</select>
+   <select id="sort" aria-label="검색 결과 정렬">${options({newest:'등록일순',deadline:'마감일 빠른순'},sort)}</select>
+   </div></div><div class="program-grid">${items.length?items.map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','검색이나 필터를 조정해 보세요.',true)}</div>`;
+ }
+ function keywordUI(){return `<div class="keyword-title"><span>관심 키워드로 찾아보세요</span><button class="text-button" data-action="clear-keywords">전체 삭제</button></div><div class="keywords">${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}</div>${selectedKeywords.length?`<div class="selected-keywords" aria-label="선택한 키워드">${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}</div>`:''}<div class="search-options"><label><input type="checkbox" id="or-mode" ${orMode?'checked':''}>선택한 키워드 중 하나 이상 포함 <small>${orMode?'OR 검색 · 하나라도 포함하면 표시':'AND 검색 · 기본값은 모든 키워드를 포함'}</small></label></div>`;}
  function home(){
    const auth = getAuth();
    const isLoggedIn = Boolean(auth.token);
@@ -407,7 +464,7 @@
  const weekdays=['일','월','화','수','목','금','토'];
  function monthNav(month,type){return `<div class="month-nav"><strong>${month.getFullYear()}년 ${month.getMonth()+1}월</strong><div class="month-arrows"><button data-action="${type}-prev" aria-label="이전 달">‹</button><button data-action="${type}-next" aria-label="다음 달">›</button></div></div>`;}
  function eventsFor(day,includeLiked=false){return D.programs.filter(p=>p.hasExactProgramPeriod&&(has('applied',p.id)||(includeLiked&&has('liked',p.id)))&&p.start<=day&&p.end>=day);}
- function miniCalendar(){return `<div class="panel-title"><h2>나의 일정</h2>${icon('calendar')}</div>${monthNav(miniMonth,'mini')}<div class="mini-weekdays">${weekdays.map(w=>`<span>${w}</span>`).join('')}</div><div class="mini-days">${gridDates(miniMonth).map(d=>{const day=iso(d),event=eventsFor(day).length||state.todos.some(t=>t.date===day);return `<button class="mini-day ${d.getMonth()!==miniMonth.getMonth()?'outside':''} ${day===today?'today':''} ${day===miniDay?'selected':''}" data-action="mini-day" data-date="${day}" aria-label="${full(day)}${event?' 일정 있음':''}" aria-pressed="${day===miniDay}">${d.getDate()}${event?'<i class="event-dot"></i>':''}</button>`;}).join('')}</div><div class="calendar-legend"><span><i class="legend-dot"></i>신청 프로그램 · 할 일</span><button class="text-button" data-action="go-calendar">전체 보기 ↗</button></div><div class="mini-selection">${short(miniDay)} 선택한 날짜${eventsFor(miniDay).map(p=>`<button class="mini-event" data-action="detail" data-id="${p.id}">${p.title}</button>`).join('')}${!eventsFor(miniDay).length?'<div class="subtle">신청 프로그램 일정이 없어요.</div>':''}${state.todos.filter(t=>t.date===miniDay).map(t=>`<div class="subtle">${t.done?'✓':'·'} ${esc(t.text)}</div>`).join('')}</div>`;}
+ function miniCalendar(){return `<div class="panel-title"><h2>나의 일정</h2>${icon('calendar')}</div>${monthNav(miniMonth,'mini')}<div class="mini-weekdays">${weekdays.map(w=>`<span>${w}</span>`).join('')}</div><div class="mini-days">${gridDates(miniMonth).map(d=>{const day=iso(d),event=eventsFor(day).length||state.todos.some(t=>t.date===day);return `<button class="mini-day ${d.getMonth()!==miniMonth.getMonth()?'outside':''} ${day===today?'today':''} ${day===miniDay?'selected':''}" data-action="mini-day" data-date="${day}" aria-label="${full(day)}${event?' 일정 있음':''}" aria-pressed="${day===miniDay}">${d.getDate()}${event?'<i class="event-dot"></i>':''}</button>`;}).join('')}</div><div class="calendar-legend"><span><i class="legend-dot"></i>신청 프로그램 · 할 일</span><button class="text-button" data-action="go-calendar">전체 보기 ↗</button></div><div class="mini-selection">${short(miniDay)} 선택한 날짜${eventsFor(miniDay).map(p=>`<button class="mini-event" data-action="detail" data-id="${p.id}">${esc(p.title)}</button>`).join('')}${!eventsFor(miniDay).length?'<div class="subtle">신청 프로그램 일정이 없어요.</div>':''}${state.todos.filter(t=>t.date===miniDay).map(t=>`<div class="subtle">${t.done?'✓':'·'} ${esc(t.text)}</div>`).join('')}</div>`;}
  function todoRows(todos,dates=false){return todos.length?`<div class="todo-list">${todos.map(t=>`<div class="todo-row"><input type="checkbox" data-todo="${esc(t.id)}" aria-label="${esc(t.text)} 완료" ${t.done?'checked':''}><div class="todo-body"><span class="todo-text ${t.done?'done':''}">${esc(t.text)}</span>${dates?`<span class="todo-date">${full(t.date)}</span>`:''}</div><div class="todo-actions"><button class="tiny-button" data-action="edit-todo" data-id="${esc(t.id)}" aria-label="${esc(t.text)} 수정">✎</button><button class="tiny-button" data-action="delete-todo" data-id="${esc(t.id)}" aria-label="${esc(t.text)} 삭제">×</button></div></div>`).join('')}</div>`:'<p class="subtle" style="margin:22px 0">할 일이 없어요. 새로운 목표를 적어볼까요?</p>';}
  function homeTodos(){const todos=state.todos.filter(t=>t.date===today);return `<div class="panel-title"><h2>오늘의 할 일 <span class="count">${todos.filter(t=>!t.done).length}</span></h2>${icon('bell')}</div><span class="subtle">${parse(today).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})}</span>${todoRows(todos)}<button class="add-todo" data-action="add-todo" data-date="${today}">＋ 새로운 할 일 추가</button>`;}
  function myPrograms(){const ids=state[tab];const items=D.programs.filter(p=>ids.includes(p.id));return heading('MY PROGRAMS','나의 프로그램','관심 있는 경험부터 신청한 프로그램까지, 한곳에서 관리하세요.')+`<div class="tabs" role="tablist" aria-label="프로그램 분류"><button class="tab ${tab==='liked'?'active':''}" role="tab" aria-selected="${tab==='liked'}" data-action="tab" data-tab="liked">찜한 프로그램 <span>${state.liked.length}</span></button><button class="tab ${tab==='applied'?'active':''}" role="tab" aria-selected="${tab==='applied'}" data-action="tab" data-tab="applied">신청 완료 프로그램 <span>${state.applied.length}</span></button></div><p class="info-note">${tab==='liked'?'마음에 드는 프로그램을 모아두었어요. 하트를 누르면 찜 목록에서 해제됩니다.':'신청 완료는 개인 관리용 표시입니다. 실제 신청은 진행되지 않으며, 시작일이 된 프로그램(일정 미확인 공지 포함)은 로드맵에 표시됩니다.'}</p><div class="program-grid wide-grid" role="tabpanel">${items.length?items.map(programCard).join(''):empty(tab==='liked'?'아직 찜한 프로그램이 없어요':'아직 신청 완료로 표시한 프로그램이 없어요','홈에서 관심 있는 프로그램을 찾아보세요.')}</div>`;}
@@ -416,11 +473,12 @@
      const weekStart=iso(dates[week*7]),weekEnd=iso(dates[week*7+6]);
      const weekly=allEvents.filter(p=>p.start<=weekEnd&&p.end>=weekStart);
      for(let dow=0;dow<7;dow++) {const d=dates[week*7+dow],day=iso(d),todos=state.todos.filter(t=>t.date===day);
-       cells+=`<div class="calendar-cell ${d.getMonth()!==calendarMonth.getMonth()?'outside':''} ${day===selectedDay?'selected':''}"><button class="date-button ${day===today?'today':''}" data-action="calendar-day" data-date="${day}" aria-label="${full(day)} 선택" aria-pressed="${day===selectedDay}">${d.getDate()}</button>${weekly.map(p=>p.start<=day&&p.end>=day?`<button class="calendar-event ${has('applied',p.id)?'applied':'liked'} ${day===p.start||dow===0?'start':''} ${day===p.end||dow===6?'end':''}" data-action="detail" data-id="${p.id}" title="${esc(p.title)} · ${range(p.start,p.end)}" aria-label="${full(day)} ${esc(p.title)} ${has('applied',p.id)?'신청 완료':'찜한 프로그램'}">${has('applied',p.id)?'':'| '}${p.title}</button>`:'<div class="event-slot"></div>').join('')}${todos.length?`<button class="todo-dot" data-action="date-todos" data-date="${day}" title="${esc(todos.map(t=>t.text).join(', '))}">· 할 일 ${todos.length}개</button>`:''}</div>`;
+       cells+=`<div class="calendar-cell ${d.getMonth()!==calendarMonth.getMonth()?'outside':''} ${day===selectedDay?'selected':''}"><button class="date-button ${day===today?'today':''}" data-action="calendar-day" data-date="${day}" aria-label="${full(day)} 선택" aria-pressed="${day===selectedDay}">${d.getDate()}</button>${weekly.map(p=>p.start<=day&&p.end>=day?`<button class="calendar-event ${has('applied',p.id)?'applied':'liked'} ${day===p.start||dow===0?'start':''} ${day===p.end||dow===6?'end':''}" data-action="detail" data-id="${p.id}" title="${esc(p.title)} · ${range(p.start,p.end)}" aria-label="${full(day)} ${esc(p.title)} ${has('applied',p.id)?'신청 완료':'찜한 프로그램'}">${has('applied',p.id)?'':'| '}${esc(p.title)}</button>`:'<div class="event-slot"></div>').join('')}${todos.length?`<button class="todo-dot" data-action="date-todos" data-date="${day}" title="${esc(todos.map(t=>t.text).join(', '))}">· 할 일 ${todos.length}개</button>`:''}</div>`;
      }
    }
+   const unknown=D.programs.filter(p=>!p.hasExactProgramPeriod&&(has('applied',p.id)||(showLiked&&has('liked',p.id))));
    const monthTodos=state.todos.filter(t=>t.date.startsWith(monthKey(calendarMonth))).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
-   return heading('MY SCHEDULE','캘린더','프로그램 일정과 작은 할 일, 놓치지 않도록 한눈에 모았어요.')+`<div class="calendar-layout"><section class="panel big-calendar" aria-label="월간 캘린더"><div class="calendar-toolbar">${monthNav(calendarMonth,'calendar')}<div class="calendar-controls"><label><input type="checkbox" id="show-liked" ${showLiked?'checked':''}>찜한 프로그램도 표시</label><button class="secondary-button" data-action="calendar-today">오늘</button></div></div><div class="big-weekdays">${weekdays.map(w=>`<span>${w}</span>`).join('')}</div><div class="big-days">${cells}</div><div class="calendar-key"><span>신청 완료 프로그램</span><span>| 찜한 프로그램</span><span>· 개인 할 일</span></div></section><aside class="panel month-todos" id="month-todos"><div class="panel-title"><h2>${calendarMonth.getMonth()+1}월의 리마인더 <span class="count">${monthTodos.filter(t=>!t.done).length}</span></h2>${icon('bell')}</div><span class="subtle">이번 달에 해야 할 일들을 모았어요.</span><div class="selection-label">선택한 날짜 · ${full(selectedDay)} <button class="text-button" data-action="add-todo" data-date="${selectedDay}">＋ 추가</button></div>${todoRows(monthTodos,true)}<button class="add-todo" data-action="add-todo" data-date="${selectedDay}">＋ 새로운 할 일 추가</button></aside></div>`;
+   return heading('MY SCHEDULE','캘린더','프로그램 일정과 작은 할 일, 놓치지 않도록 한눈에 모았어요.')+`<div class="calendar-layout"><section class="panel big-calendar" aria-label="월간 캘린더"><div class="calendar-toolbar">${monthNav(calendarMonth,'calendar')}<div class="calendar-controls"><label><input type="checkbox" id="show-liked" ${showLiked?'checked':''}>찜한 프로그램도 표시</label><button class="secondary-button" data-action="calendar-today">오늘</button></div></div><div class="big-weekdays">${weekdays.map(w=>`<span>${w}</span>`).join('')}</div><div class="big-days">${cells}</div><div class="calendar-key"><span>신청 완료 프로그램</span><span>| 찜한 프로그램</span><span>· 개인 할 일</span></div>${unknown.length?`<p class="info-note">운영 일정 미확인 ${unknown.length}건</p>${unknown.map(p=>`<button class="text-button" data-action="detail" data-id="${p.id}">${esc(p.title)}</button>`).join('')}`:''}</section><aside class="panel month-todos" id="month-todos"><div class="panel-title"><h2>${calendarMonth.getMonth()+1}월의 리마인더 <span class="count">${monthTodos.filter(t=>!t.done).length}</span></h2>${icon('bell')}</div><span class="subtle">이번 달에 해야 할 일들을 모았어요.</span><div class="selection-label">선택한 날짜 · ${full(selectedDay)} <button class="text-button" data-action="add-todo" data-date="${selectedDay}">＋ 추가</button></div>${todoRows(monthTodos,true)}<button class="add-todo" data-action="add-todo" data-date="${selectedDay}">＋ 새로운 할 일 추가</button></aside></div>`;
  }
  function guideScope(){
    const auth=getAuth();
@@ -486,7 +544,7 @@
        lastGroup = groupKey;
        const files=attachments.filter(f=>f.programId===p.id);
        const dateLabel = p.hasExactProgramPeriod ? `시작일 ${full(p.start)}` : '운영 일정 공지 확인';
-       return `${month}<article class="timeline-card ${has('stars',p.id)?'starred':''}"><div class="program-mark ${p.color}" aria-hidden="true">${p.mark}</div><div class="timeline-main"><span class="program-org">${p.org}</span><button class="program-title" data-action="record" data-id="${p.id}">${p.title} ↗</button><div class="timeline-meta"><span>${dateLabel}</span><span class="status-pill">${status(p)}</span></div>${state.notes[p.id]?`<p class="notes-preview">${esc(state.notes[p.id])}</p>`:''}<div class="record-flags"><span>${state.notes[p.id]?'▤ 메모 있음':'메모 없음'}</span><span>⌁ 첨부파일 ${files.length}개</span></div></div><button class="star-button ${has('stars',p.id)?'active':''}" data-action="star" data-id="${p.id}" aria-label="${esc(p.title)} 즐겨찾기 ${has('stars',p.id)?'해제':'등록'}" aria-pressed="${has('stars',p.id)}">${has('stars',p.id)?'★':'☆'}</button></article>`;
+       return `${month}<article class="timeline-card ${has('stars',p.id)?'starred':''}"><div class="program-mark ${p.color}" aria-hidden="true">${p.mark}</div><div class="timeline-main"><span class="program-org">${esc(p.org)}</span><button class="program-title" data-action="record" data-id="${p.id}">${esc(p.title)} ↗</button><div class="timeline-meta"><span>${dateLabel}</span><span class="status-pill">${status(p)}</span></div>${state.notes[p.id]?`<p class="notes-preview">${esc(state.notes[p.id])}</p>`:''}<div class="record-flags"><span>${state.notes[p.id]?'▤ 메모 있음':'메모 없음'}</span><span>⌁ 첨부파일 ${files.length}개</span></div></div><button class="star-button ${has('stars',p.id)?'active':''}" data-action="star" data-id="${p.id}" aria-label="${esc(p.title)} 즐겨찾기 ${has('stars',p.id)?'해제':'등록'}" aria-pressed="${has('stars',p.id)}">${has('stars',p.id)?'★':'☆'}</button></article>`;
      }).join(''):empty(onlyStars?'즐겨찾기한 경험이 없어요':'아직 시작한 프로그램이 없어요',onlyStars?'타임라인의 별 버튼을 눌러 중요한 경험을 모아보세요.':'신청 완료로 표시한 프로그램은 운영 시작일에 여기에 나타나요.')}</div>`;
  }
  function render(){
@@ -498,7 +556,7 @@
   const pageView = page === 'mypage' && window.SuonMyPage
     ? () => window.SuonMyPage.render({ state, attachments, render })
     : ({home,programs:myPrograms,calendar,guides,roadmap,signup:signupPage}[page]||home);
-  $('#main').innerHTML=(!storageOK?'<div class="storage-warning" role="status">이 브라우저는 로컬 저장을 허용하지 않습니다. 변경 내용은 현재 실행 중에만 유지됩니다.</div>':'')+pageView();
+  $('#main').innerHTML=(!storageOK?'<div class="storage-warning" role="status">이 브라우저는 로컬 저장을 허용하지 않습니다. 변경 내용은 현재 실행 중에만 유지됩니다.</div>':'')+(['programs','calendar','roadmap'].includes(page)?catalogMessage():'')+pageView();
   syncAuthUI();
 }
  function syncSidebar(){const open=$('#sidebar').classList.contains('open');$('#sidebar').inert=window.matchMedia('(max-width:700px)').matches&&!open;$('#menu-toggle').setAttribute('aria-expanded',String(open));$('#menu-toggle').setAttribute('aria-label',open?'메뉴 닫기':'메뉴 열기');}
@@ -542,12 +600,136 @@
    }
  }
 
- function closeModal(force=false){if(!$('#detail-dialog').open)return;saveDraft();$('#detail-dialog').close();modal=null;revokeURLs();if(!force){render();lastFocus?.isConnected&&lastFocus.focus();}}
- function detail(id){
+ function closeModal(force=false){if(!$('#detail-dialog').open)return;if($('#poster-dialog').open)$('#poster-dialog').close();saveDraft();$('#detail-dialog').close();modal=null;revokeURLs();if(!force){render();lastFocus?.isConnected&&lastFocus.focus();}}
+ const detailRequests=new Map();
+ function publicLink(url,label){
+   try {
+     const link=new URL(url);
+     if(!['https:','http:'].includes(link.protocol)||link.username||link.password)return '';
+     return `<a class="program-source-link" href="${esc(link.href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+   } catch {return '';}
+ }
+ function detailFields(p,d){
+   const f=d?.source_fields||{}, states=d?.field_states||{}, courses=d?.courses||[];
+   const canvas=p.site==='Canvas 비교과 과정', career=p.site==='취창업지원처';
+   const list=items=>items?.length?'<ul>'+items.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>':'';
+   const valid=value=>value!=null&&String(value).trim()!==''&&!/^(미확인|확인 필요|미정|-)$/.test(String(value).trim());
+   const plain=value=>valid(value)?esc(value):'';
+   const hidden=new Set(['SOURCE_ABSENT','NOT_APPLICABLE','REDUNDANT']);
+   const warning=key=>{
+     const state=states[key];
+     const parts=state?.claims?.map(x=>x.label+' · '+x.text)||[];
+     return '<span class="detail-review">확인 필요 · 원본 공지를 확인하세요.</span>'+list(parts);
+   };
+   const line=(label,value,key,important=false)=>{
+     const status=states[key]?.status;
+     if(hidden.has(status))return '';
+     if(!important&&['UNDETERMINED','COLLECTION_FAILURE','ANALYSIS_FAILURE','VALIDATION_FAILURE'].includes(status))return '';
+     if(d&&(status==='CONFLICT'||important&&(!value||['COLLECTION_FAILURE','ANALYSIS_FAILURE','VALIDATION_FAILURE'].includes(status))))value=warning(key);
+     return value?'<dt>'+esc(label)+'</dt><dd>'+value+'</dd>':'';
+   };
+   const kst=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+   const dateText=value=>{
+     if(!value)return '';
+     if(!(/[zZ]$|[+-]\d\d:\d\d$/.test(value)))return value.replace('T',' ').slice(0,16);
+     const date=new Date(value);
+     return Number.isNaN(date.getTime())?'':kst.format(date).slice(0,16);
+   };
+   const period=(start,end)=>{
+     const a=dateText(start), b=dateText(end);
+     return a&&b?(a===b?a:a+' – '+b):a?'시작 '+a:b?'마감 '+b:'';
+   };
+   const combine=(date,time)=>date&&time?date+' '+time.slice(0,5):date;
+   const application=canvas&& (f.application_start||f.application_end)?period(f.application_start,f.application_end):
+     period(combine(p.recruitStart,d?.apply_start_time),combine(p.deadline,d?.apply_end_time));
+   const learning=canvas&&(f.learning_start||f.learning_end)?period(f.learning_start,f.learning_end):period(p.start,p.end);
+   const scheduleLabels={program_start:'개강·활동 시작',program_session:'운영 회차',education:'교육 일정',apply_session:'회차별 신청',
+     orientation:'오리엔테이션',interview:'면접',result:'결과 발표',document:'제출 마감',deliverable:'결과물 제출',
+     presentation:'발표',award:'시상',round:'대회 일정',event:'행사 일정'};
+   const schedules=[...new Set((d?.schedule_details||[]).filter(item=>!courses.some(course=>{
+     const applying=item.kind==='apply_session', educating=item.kind==='education';
+     if(!applying&&!educating)return false;
+     const prefix=applying?'application':'education';
+     return item.start&&item.start===course[prefix+'_start']?.slice(0,10)
+       && item.end===course[prefix+'_end']?.slice(0,10);
+   })).map(item=>[scheduleLabels[item.kind]||'세부 일정',item.session,
+     period(combine(item.start,item.start_time),combine(item.end,item.end_time))].filter(Boolean).join(' · ')))];
+   const benefits=d?.benefit_details?.length?d.benefit_details.map(({text,condition})=>
+     condition&&!text.replace(/\s/g,'').includes(condition.replace(/\s/g,''))?text+' (적용 조건: '+condition+')':text):d?.benefits;
+   const files=(d?.attachments||[]).map(item=>'<li>'+(publicLink(item.url,item.filename)||esc(item.filename)+' · 원본 공지에서 확인')+'</li>');
+   const institution=f.provider&&f.provider===d?.organizer?'':plain(d?.organizer);
+   const method=plain(d?.application_method||f.application_method)||publicLink(p.applicationUrl,'신청 페이지');
+   const info=[
+     line(canvas?'신청 기간':'모집 기간',p.recruitmentPeriodConflict?warning('application_period'):plain(application),'application_period',true),
+     line(canvas?'학습 기간':'활동 기간',plain(learning),'learning_period',canvas||Boolean(learning)),
+     line('세부 일정',list(schedules)),line('지원 대상',plain(p.target||f.target),'target',true),
+     line('지원 가능 학년',plain(d?.grade_requirement)===plain(p.target)?'':plain(d?.grade_requirement)),
+     line('지원 가능 전공',plain(d?.department_requirement)),line('지원 제외 대상',plain(f.excluded_audience)),
+     line('필수 지원조건',list(d?.requirements),'requirements'),line('우대조건',list(d?.preferred_qualifications)),
+     line('팀 구성',plain(d?.team_requirement)),line('선발 방식',plain(f.selection_method)),
+     canvas?line('제공 기관',plain(f.provider))+line('강좌 유형',plain(f.course_type))+
+       line('신청 인원',plain(f.enrolled_count!=null?f.enrolled_count+'명 승인'+(f.pending_count>0?' · 대기 '+f.pending_count+'명':''):null))+
+       line('모집 정원',plain(f.unlimited===1?'무제한':f.enrollment_limit!=null?f.enrollment_limit+'명':null))+
+       line('이수증',plain(f.certificate===1?'제공':f.certificate===0?'미제공':null)):
+       line('모집 인원',plain(p.capacity),'capacity')+line('프로그램 유형',plain(f.program_type)),
+     line('운영 기관',institution),line('운영 장소 및 방식',plain([p.location||f.location,f.delivery_mode].filter(valid).join(' · ')),'location'),
+     line('참가 비용',plain(d?.cost)),line('참가 혜택',list(benefits),'benefits'),
+     line('신청 방법',method,'application_method',true),d?.application_method?line('신청 링크',publicLink(p.applicationUrl,'신청 페이지')):'',
+     line('주역량',plain(f.primary_competency)),line('부역량',plain(f.secondary_competency)),line('수료 조건',plain(f.completion_requirements)),
+     line('준비물',plain(f.materials)),line('주의사항',plain(f.cautions)),
+     line('문의처',plain(d?.contact)),line('첨부파일',files.length?'<ul>'+files.join('')+'</ul>':'')
+   ].join('');
+   const classes=career&&courses.length?'<div class="program-detail-courses"><h5>개별 신청 교육 과정</h5>'+courses.map(c=>{
+     const rows=[
+       line('신청 기간',plain(period(c.application_start,c.application_end))),line('교육 기간',plain(period(c.education_start,c.education_end))),
+       line('교육 시간',plain(c.education_time)),line('총 교육 시간',plain(c.total_education_hours!=null?c.total_education_hours+'시간':null)),
+       line('신청 인원',plain(c.applied_count!=null?c.applied_count+'명':null)),line('정원',plain(c.capacity>0?c.capacity+'명':null)),
+       line('수집 당시 신청 상태',plain(c.application_available===1?'신청 가능':c.application_available===0?'신청 마감':null)),
+       line('장소',plain(c.location)),line('운영 방식',plain(c.delivery_mode)),line('교육 내용',plain(c.content))
+     ].join('');
+     return '<div class="program-detail-course"><h6>'+esc(c.title)+'</h6><dl class="detail-grid">'+rows+'</dl></div>';
+   }).join('')+'</div>':'';
+   const intro=valid(f.introduction)&&f.introduction.replace(/\s/g,'')!==p.description.replace(/\s/g,'')?
+     '<details class="program-source-intro"><summary>강좌 소개</summary><p>'+esc(f.introduction)+'</p></details>':'';
+   return (info?'<dl class="detail-grid program-detail-grid">'+info+'</dl>':'')+classes+intro;
+ }
+
+ function detailContent(p,d,feedback=''){
+   const posterFigure=(url,alt)=>{
+     const safe=publicLink(url,'포스터');
+     const inline=/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/]+={0,2}$/i.test(url);
+     return safe||inline?`<figure class="program-poster"><button type="button" data-action="zoom-poster"><img src="${esc(url)}" alt="${esc(alt)} 확대"></button></figure>`:'';
+   };
+   const detailPosters=(d?.detail_posters||[]).map((url,index)=>posterFigure(url,`${p.title} 상세 포스터 ${index+1}`)).join('');
+   const poster=posterFigure(p.posterUrl,`${p.title} 포스터`);
+   return `<div class="program-mark ${p.color}" aria-hidden="true">${p.mark}</div>
+   <div class="program-org">${esc(p.org)}</div><h3>${esc(p.title)}</h3>${tags(p.tags)}${deadline(p)}
+   <section aria-label="핵심 요약" class="program-detail-summary"><h4>핵심 요약</h4>${p.description?`<p>${esc(p.description)}</p>`:''}</section>
+   <section aria-label="포스터"><h4>포스터</h4>${poster}${detailPosters}${!poster&&!detailPosters?`<p>${
+     d?.poster_collection_status==='FAILED'?'원본 포스터를 불러오지 못했습니다.':d?.poster_collection_status==='NO_POSTER'?'원본 공지에 포스터가 없습니다.':'등록된 포스터가 없습니다.'}</p>`:''}</section>
+   ${feedback}
+   <section aria-label="상세 내용"><h4>상세 내용</h4>
+   ${detailFields(p,d)}
+   </section>
+   <div class="modal-actions">${publicLink(p.link,'원본 공지 보기')}
+   <button class="secondary-button" data-action="like" data-id="${p.id}" aria-pressed="${has('liked',p.id)}">${has('liked',p.id)?'♥ 찜 해제':'♡ 찜하기'}</button>
+   <button class="primary-button" data-action="apply" data-id="${p.id}" aria-pressed="${has('applied',p.id)}">${has('applied',p.id)?'신청 완료 표시 해제':'신청 완료로 표시'}</button>
+   ${isRoadmapAvailable(p)?`<button class="secondary-button" data-action="record" data-id="${p.id}">나의 상세 기록 ↗</button>`:''}</div>`;
+ }
+ async function detail(id){
    const p=getProgram(id);if(!p)return;
-   const capText=typeof p.capacity==='number'?`${p.capacity}명 · 예시`:esc(p.capacity);
-   const posterHtml=p.posterUrl?`<div style="margin:14px 0;text-align:center;"><img src="${esc(p.posterUrl)}" alt="${esc(p.title)} 포스터" style="max-width:100%;max-height:420px;border-radius:10px;border:1px solid #e5e9f0;object-fit:contain;" onerror="this.parentElement.style.display='none'"></div>`:'';
-   openModal('detail',p.id,`<div class="program-mark ${p.color}" aria-hidden="true">${p.mark}</div><div class="program-org" style="margin-top:15px">${p.org}</div><h3>${p.title}</h3>${tags(p.tags)}${posterHtml}<p style="white-space:pre-line;background:#f7f8fa;padding:14px;border-radius:8px;color:#142d4e;">${esc(p.description)}</p><dl class="detail-grid"><dt>모집 기간</dt><dd>${formatRecruitText(p)}</dd><dt>운영 기간</dt><dd>${formatRunText(p)}</dd><dt>운영 장소</dt><dd>${p.location}</dd><dt>모집 인원</dt><dd>${capText}</dd><dt>신청 표시</dt><dd>${has('applied',p.id)?'신청 완료로 표시됨':'미표시'}</dd></dl><p class="demo-notice">${p.isBoardList?'‘원본 공지 보기’를 누르면 제목이 클립보드에 자동 복사되며 게시판 목록이 열립니다. 게시판 검색창에 붙여넣기(Ctrl+V)하시면 바로 찾을 수 있어요.':'수원대학교 홈페이지에서 수집된 실제 공지입니다. 아래 버튼을 눌러 원본 상세 페이지로 이동할 수 있습니다.'}</p><div class="modal-actions">${p.link?`<button class="secondary-button" data-action="open-link" data-id="${p.id}">원본 공지 보기 (제목 복사) ↗</button>`:''}<button class="secondary-button" data-action="like" data-id="${p.id}" aria-pressed="${has('liked',p.id)}">${has('liked',p.id)?'♥ 찜 해제':'♡ 찜하기'}</button><button class="primary-button" data-action="apply" data-id="${p.id}" aria-pressed="${has('applied',p.id)}">${has('applied',p.id)?'신청 완료 표시 해제':'신청 완료로 표시'}</button>${isRoadmapAvailable(p)?`<button class="secondary-button" data-action="record" data-id="${p.id}">나의 상세 기록 ↗</button>`:''}</div>`,'프로그램 상세');
+   openModal('detail',p.id,detailContent(p,null,'<p role="status">상세 정보를 불러오는 중이에요.</p>'),'프로그램 상세');
+   const opened=modal;
+   if(!detailRequests.has(p.id)){
+     detailRequests.set(p.id,apiFetch(`/programs/${p.id}`,{cache:'no-store'}).finally(()=>detailRequests.delete(p.id)));
+   }
+   try {
+     const data=await detailRequests.get(p.id);
+     if(modal===opened)$('#dialog-content .modal-content').innerHTML=detailContent(D.mapProgram(data,p.orderIndex),data);
+   } catch {
+     if(modal===opened)$('#dialog-content .modal-content').innerHTML=detailContent(p,null,
+       `<p role="status">상세 정보를 불러오지 못했어요. <button class="text-button" data-action="detail" data-id="${p.id}">다시 시도</button></p>`);
+   }
  }
  function todoForm(id,date){const t=state.todos.find(t=>t.id===id);openModal('todo',id||null,`<form id="todo-form"><label class="form-label" for="todo-text">할 일</label><input class="form-input" id="todo-text" name="text" maxlength="180" required value="${esc(t?.text||'')}" placeholder="작은 목표를 적어보세요"><label class="form-label" for="todo-date">날짜</label><input class="form-input" type="date" id="todo-date" name="date" required value="${esc(t?.date||date||today)}"><p class="demo-notice">홈에는 오늘의 할 일이, 캘린더에는 선택한 월의 할 일이 함께 표시됩니다.</p><div class="modal-actions"><button type="button" class="secondary-button" data-action="close-modal">취소</button><button class="primary-button" type="submit">${t?'변경 내용 저장':'할 일 추가'}</button></div></form>`,t?'할 일 수정':'새로운 할 일');setTimeout(()=>$('#todo-text')?.focus(),30);}
 
@@ -577,12 +759,13 @@
    if(!p||!isRoadmapAvailable(p))return;
    saveDraft();
    recordDirty=false;
+
    const isServerLoggedIn = Boolean(getAuth().token);
    const storageNotice = isServerLoggedIn
      ? '로그인 상태이므로 경험 메모와 증빙 파일이 서버 데이터베이스에 안전하게 저장됩니다.'
      : (filePersistent ? '첨부파일은 이 브라우저의 IndexedDB에 보관됩니다.' : '이 환경에서는 파일 영구 저장이 지원되지 않습니다.');
-   const subMeta = p.hasExactProgramPeriod ? `${p.org} · ${full(p.start)} 시작` : `${p.org} · 운영 일정 공지 확인`;
-   openModal('record',p.id,`<div class="program-org">${subMeta}</div><h3>${p.title}</h3><div class="section-toolbar"><span class="status-pill">${status(p)}</span><button class="secondary-button ${has('stars',p.id)?'selected':''}" data-action="star" data-id="${p.id}" aria-pressed="${has('stars',p.id)}">${has('stars',p.id)?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button></div><label class="inline-check"><input type="checkbox" id="record-completed" data-id="${p.id}" ${has('completed',p.id)?'checked':''}>이 프로그램을 이수 완료로 표시</label><form id="note-form"><label class="form-label" for="record-note">나의 경험 메모</label><textarea class="form-input" id="record-note" maxlength="20000" placeholder="무엇을 배웠나요? 다음에는 어떤 도전을 하고 싶나요?">${esc(state.notes[p.id]||'')}</textarea><div style="margin-top:10px"><button class="primary-button" type="submit">메모 저장</button><span class="saved-indicator" id="note-indicator">닫을 때도 변경 내용을 저장합니다.</span></div></form><label class="form-label" for="record-files">경험을 증명하는 파일</label><div class="upload-area"><input type="file" id="record-files" multiple><p style="font-size:10px;margin-bottom:0">파일당 최대 10 MB · 전체 최대 40 MB</p></div><div class="file-list" id="record-file-list">${fileRows(p.id)}</div><p class="demo-notice" id="file-storage-note">${storageNotice}</p>`,'나의 상세 기록');
+   const subMeta = p.hasExactProgramPeriod ? `${esc(p.org)} · ${full(p.start)} 시작` : `${esc(p.org)} · 운영 일정 공지 확인`;
+   openModal('record',p.id,`<div class="program-org">${subMeta}</div><h3>${esc(p.title)}</h3><div class="section-toolbar"><span class="status-pill">${status(p)}</span><button class="secondary-button ${has('stars',p.id)?'selected':''}" data-action="star" data-id="${p.id}" aria-pressed="${has('stars',p.id)}">${has('stars',p.id)?'★ 즐겨찾기됨':'☆ 즐겨찾기'}</button></div><label class="inline-check"><input type="checkbox" id="record-completed" data-id="${p.id}" ${has('completed',p.id)?'checked':''}>이 프로그램을 이수 완료로 표시</label><form id="note-form"><label class="form-label" for="record-note">나의 경험 메모</label><textarea class="form-input" id="record-note" maxlength="20000" placeholder="무엇을 배웠나요? 다음에는 어떤 도전을 하고 싶나요?">${esc(state.notes[p.id]||'')}</textarea><div style="margin-top:10px"><button class="primary-button" type="submit">메모 저장</button><span class="saved-indicator" id="note-indicator">닫을 때도 변경 내용을 저장합니다.</span></div></form><label class="form-label" for="record-files">경험을 증명하는 파일</label><div class="upload-area"><input type="file" id="record-files" multiple><p style="font-size:10px;margin-bottom:0">파일당 최대 10 MB · 전체 최대 40 MB</p></div><div class="file-list" id="record-file-list">${fileRows(p.id)}</div><p class="demo-notice" id="file-storage-note">${storageNotice}</p>`,'나의 상세 기록');
  }
 
  async function toggle(key, id) {
@@ -687,6 +870,7 @@
        <input class="form-input" id="login-student-id" name="student_id" inputmode="numeric" pattern="[0-9]+" maxlength="15" required value="${esc(auth.studentId)}" placeholder="예: 202612345">
        <label class="form-label" for="login-password">비밀번호</label>
        <input class="form-input" type="password" id="login-password" name="password" required placeholder="비밀번호를 입력해 주세요">
+       
        <div class="modal-actions">
          ${auth.token
            ? '<button type="button" class="secondary-button" data-action="major-settings">학과 설정</button><button type="button" class="secondary-button" data-action="logout">로그아웃</button>'
@@ -704,7 +888,8 @@
    else if(a==='detail')detail(id);
    else if(a==='keyword'){const k=D.keywords[Number(b.dataset.index)];selectedKeywords=selectedKeywords.includes(k)?selectedKeywords.filter(t=>t!==k):[...selectedKeywords,k];$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
    else if(a==='clear-keywords'){selectedKeywords=[];$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
-   else if(a==='reset-search'){query='';selectedKeywords=[];orMode=false;render();}
+   else if(a==='retry-programs')loadPrograms();
+   else if(a==='reset-search'){query='';selectedKeywords=[];orMode=false;noticeFilter='all';stateFilter='';siteFilter='';render();}
    else if(a==='tab'){tab=b.dataset.tab;render();}
    else if(a==='mini-prev'||a==='mini-next'){miniMonth=new Date(miniMonth.getFullYear(),miniMonth.getMonth()+(a==='mini-prev'?-1:1),1);miniDay=iso(miniMonth);$('#mini-calendar').innerHTML=miniCalendar();}
    else if(a==='mini-day'){miniDay=b.dataset.date;miniMonth=new Date(parse(miniDay).getFullYear(),parse(miniDay).getMonth(),1);$('#mini-calendar').innerHTML=miniCalendar();}
@@ -727,6 +912,13 @@
      save();render();toast('할 일을 삭제했습니다.');
    }
    else if(a==='close-modal')closeModal();
+   else if(a==='zoom-poster'){
+     const dialog=$('#poster-dialog'), thumb=b.querySelector('img'), image=dialog.querySelector('img');
+     if(thumb.naturalHeight)image.style.setProperty('--poster-ratio',thumb.naturalWidth/thumb.naturalHeight);
+     image.src=thumb.currentSrc||thumb.src;
+     image.alt=thumb.alt;
+     if(!dialog.open)dialog.showModal();
+   }
    else if(a==='major-settings')openMajorModal();
    else if(a==='more-guides'){allGuides=true;guideQuery='';render();}
    else if(a==='less-guides'){allGuides=false;guideQuery='';render();}
@@ -735,7 +927,7 @@
      if(guide?.pageUrl) location.assign(guide.pageUrl);
      else guideDetail(id);
    }
-   else if(a==='guide-programs'){const g=D.guides.find(g=>g.id===id);selectedKeywords=[...g.tags];orMode=true;query='';closeModal(true);location.hash='home';if(page==='home')render();}
+   else if(a==='guide-programs'){const g=D.guides.find(g=>g.id===id);selectedKeywords=[];orMode=false;query=g.name;noticeFilter='all';stateFilter='';closeModal(true);location.hash='home';if(page==='home')render();}
    else if(a==='only-stars'){onlyStars=!onlyStars;render();}
    else if(a==='star'){saveDraft();await toggle('stars',id);refreshState();}
    else if(a==='record')record(id);
@@ -992,6 +1184,7 @@ document.addEventListener('click', e => {
        const res = await fetch(`${API_BASE}/auth/login`, {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
+
          body: JSON.stringify({
            student_id: studentId,
            password
@@ -1028,6 +1221,9 @@ document.addEventListener('click', e => {
 
  document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;$('#program-results').innerHTML=results();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');});
  document.addEventListener('change',async e=>{const el=e.target;if(el.id==='or-mode'){orMode=el.checked;$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
+   else if(el.id==='site-filter'){siteFilter=el.value;$('#program-results').innerHTML=results();}
+   else if(el.id==='notice-filter'){noticeFilter=el.value;$('#program-results').innerHTML=results();}
+   else if(el.id==='recruit-filter'){stateFilter=el.value;$('#program-results').innerHTML=results();}
    else if(el.id==='sort'){sort=el.value;$('#program-results').innerHTML=results();}
    else if(el.id==='major-college'){
      const search=$('#major-search'), select=$('#major-choice');
@@ -1059,6 +1255,7 @@ document.addEventListener('click', e => {
  });
  document.addEventListener('keydown',e=>{
    if(e.key==='Escape'){
+     if($('#poster-dialog').open)return;
      if($('#career-popover') && !$('#career-popover').hidden) { closeCareerPopover(); $('#sidebar-career')?.focus(); return; }
      if($('#sidebar').classList.contains('open')){$('#sidebar').classList.remove('open');syncSidebar();$('#menu-toggle').focus();}
    }
@@ -1079,12 +1276,17 @@ document.addEventListener('click', e => {
  });
  $('#help-button').addEventListener('click',help);
  $('#detail-dialog').addEventListener('cancel',e=>{e.preventDefault();closeModal();});
+ $('#poster-dialog').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close();});
+ $('#poster-dialog > img').addEventListener('load',e=>{const img=e.currentTarget;img.style.setProperty('--poster-ratio',img.naturalWidth/img.naturalHeight);});
  $('#detail-dialog').addEventListener('click',e=>{if(e.target===$('#detail-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal();}});
  window.addEventListener('hashchange',navigate);
  window.addEventListener('pageshow',event=>{if(event.persisted){render();refreshProfile().catch(err=>toast(err.message));}});
  window.addEventListener('beforeunload',saveDraft);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft();else {const current=iso(new Date());if(current!==today){today=current;render();}}});
+ document.addEventListener('visibilitychange',()=>{
+   if(document.hidden)saveDraft();
+   else if(D.todayInSeoul()!==today||(recruitmentRefreshAt&&Date.now()>=recruitmentRefreshAt))refreshRecruitment();
+ });
  $('#header-date').textContent=parse(today).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
  window.SuonMyPage?.bindEvents?.(() => ({ state, attachments, render }));
- navigate();initFiles();loadRemoteGuides();loadRemoteUserData();
+ navigate();loadPrograms();initFiles();loadRemoteGuides();loadRemoteUserData();
 })();

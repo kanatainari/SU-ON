@@ -1,0 +1,3 @@
+# Optional offline OCR and QR image dependencies. Install the attachment requirements separately.
+Pillow==13.0.0
+zxing-cpp==3.2.0.post1

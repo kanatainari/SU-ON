@@ -2,18 +2,30 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 import json
+import os
 import uuid
 import jwt
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.requests import Request
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
+from backend.programs_api import catalog_router
+from backend.security import check_password, hash_password, jwt_signing_key
 
 # 1. 기본 설정
-SECRET_KEY = "suon-secret-key-change-in-production"
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+SECRET_KEY = jwt_signing_key(os.getenv("SUON_JWT_SECRET"))
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
@@ -21,14 +33,18 @@ MAX_FILE_SIZE = 10 * 1024 * 1024       # 파일당 최대 10MB
 MAX_TOTAL_FILE_SIZE = 40 * 1024 * 1024 # 사용자당 전체 최대 40MB
 ALLOWED_GUIDE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
 
-BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE_DIR / "uploads"
 GUIDE_UPLOAD_DIR = UPLOAD_DIR / "guides"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 GUIDE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-SQLALCHEMY_DATABASE_URL = f"sqlite:///{BASE_DIR / 'suon.db'}"
-engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False})
+# .env에 DATABASE_URL이 있으면 클라우드 PostgreSQL(Supabase) 사용, 없으면 로컬 SQLite 사용
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'suon.db'}")
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -39,6 +55,7 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(String(20), unique=True, index=True, nullable=False)
+    password = Column(String(200), default="", nullable=False)
     major = Column(String(50), default="", nullable=False)
     grade = Column(String(20), default="3학년", nullable=False)
     career = Column(String(100), default="프론트엔드 개발자", nullable=False)
@@ -108,9 +125,12 @@ class MajorGuide(Base):
 
 Base.metadata.create_all(bind=engine)
 
-# 기존 DB 마이그레이션 (major, grade, career, keywords 컬럼 자동 추가)
+# 기존 DB 마이그레이션 (SQLite & PostgreSQL 공통 지원)
+inspector = inspect(engine)
+cols = [col["name"] for col in inspector.get_columns("users")]
 with engine.begin() as conn:
-    cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(users)").fetchall()]
+    if "password" not in cols:
+        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN password VARCHAR(200) NOT NULL DEFAULT ''")
     if "major" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN major VARCHAR(50) NOT NULL DEFAULT ''")
     if "grade" not in cols:
@@ -124,6 +144,7 @@ with engine.begin() as conn:
 # 3. 요청/응답 스키마
 class LoginRequest(BaseModel):
     student_id: str = Field(..., min_length=4, max_length=20, examples=["202312345"])
+    password: str = Field(min_length=1, max_length=200)
 
 
 class UserResponse(BaseModel):
@@ -213,6 +234,13 @@ class GuideMediaResponse(BaseModel):
 
 # 4. FastAPI 앱 및 CORS / 정적 파일 설정
 app = FastAPI(title="SU:ON Backend API", version="1.2.0")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    if request.url.path == request.scope.get("root_path", "") + "/api/v1/auth/login":
+        return JSONResponse(status_code=422, content={"detail": "학번과 비밀번호 입력을 확인해 주세요."})
+    return await request_validation_exception_handler(request, error)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -231,6 +259,9 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+app.include_router(catalog_router(get_db))
 
 
 def create_access_token(user_id: int, student_id: str) -> str:
@@ -311,10 +342,33 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 
     user = db.query(User).filter(User.student_id == student_id).first()
     if not user:
-        user = User(student_id=student_id)
+        user = User(student_id=student_id, password=hash_password(req.password))
         db.add(user)
-        db.commit()
-        db.refresh(user)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            user = db.query(User).filter(User.student_id == student_id).first()
+            if user is None:
+                raise
+        else:
+            token = create_access_token(user.id, user.student_id)
+            return LoginResponse(access_token=token, user=serialize_user(user))
+
+    stored_password = user.password
+    valid, upgrade = check_password(stored_password, req.password)
+    if not valid:
+        raise HTTPException(status_code=401, detail="비밀번호가 일치하지 않습니다. 비밀번호를 설정한 적이 없다면 관리자에게 문의해 주세요.")
+    if upgrade:
+        changed = db.execute(update(User).where(User.id == user.id, User.password == stored_password)
+                             .values(password=hash_password(req.password))).rowcount
+        if not changed:
+            db.rollback()
+            db.refresh(user)
+            if not check_password(user.password, req.password)[0]:
+                raise HTTPException(status_code=401, detail="비밀번호가 변경되었습니다. 다시 로그인해 주세요.")
+        else:
+            db.commit()
 
     token = create_access_token(user.id, user.student_id)
     return LoginResponse(access_token=token, user=serialize_user(user))
