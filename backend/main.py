@@ -149,6 +149,15 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
+class RegisterRequest(BaseModel):
+    student_id: str = Field(..., min_length=4, max_length=20, examples=["202312345"])
+    password: str = Field(min_length=1, max_length=200)
+    major: Optional[str] = None
+    grade: Optional[str] = None
+    career: Optional[str] = None
+    keywords: Optional[list[str]] = None
+
+
 class UserResponse(BaseModel):
     id: int
     student_id: str
@@ -240,7 +249,8 @@ app = FastAPI(title="SU:ON Backend API", version="1.2.0")
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, error: RequestValidationError):
-    if request.url.path == request.scope.get("root_path", "") + "/api/v1/auth/login":
+    root = request.scope.get("root_path", "")
+    if request.url.path in (f"{root}/api/v1/auth/login", f"{root}/api/v1/auth/register"):
         return JSONResponse(status_code=422, content={"detail": "학번과 비밀번호 입력을 확인해 주세요."})
     return await request_validation_exception_handler(request, error)
 
@@ -333,6 +343,51 @@ def serialize_file(f: RecordFile) -> RecordFileResponse:
 
 # 5. API 엔드포인트
 # --- 인증 & 마이페이지 프로필 (학과, 학년, 관심 진로, 키워드) ---
+@app.post("/api/v1/auth/register", response_model=LoginResponse, status_code=status.HTTP_201_CREATED)
+def register(req: RegisterRequest, db: Session = Depends(get_db)):
+    student_id = req.student_id.strip()
+    if not student_id.isdigit():
+        raise HTTPException(status_code=400, detail="학번은 숫자만 입력해 주세요.")
+
+    existing = db.query(User).filter(User.student_id == student_id).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="이미 가입된 학번입니다. 로그인을 이용해 주세요.")
+
+    major_val = ""
+    if req.major and req.major.strip():
+        m = req.major.strip()
+        major_val = "cs" if m == "컴퓨터공학과" else m
+
+    grade_val = req.grade.strip() if (req.grade and req.grade.strip()) else "3학년"
+    career_val = req.career.strip() if (req.career and req.career.strip()) else "프론트엔드 개발자"
+
+    cleaned_kw = []
+    if req.keywords:
+        for kw in req.keywords:
+            item = str(kw).strip()
+            if item and item not in cleaned_kw:
+                cleaned_kw.append(item)
+
+    user = User(
+        student_id=student_id,
+        password=hash_password(req.password),
+        major=major_val,
+        grade=grade_val,
+        career=career_val,
+        keywords=json.dumps(cleaned_kw, ensure_ascii=False),
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="이미 가입된 학번입니다. 로그인을 이용해 주세요.")
+    db.refresh(user)
+
+    token = create_access_token(user.id, user.student_id)
+    return LoginResponse(access_token=token, user=serialize_user(user))
+
+
 @app.post("/api/v1/auth/login", response_model=LoginResponse)
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     student_id = req.student_id.strip()
