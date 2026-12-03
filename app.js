@@ -3,7 +3,7 @@
  'use strict';
  const D=window.SuonData, $=s=>document.querySelector(s), KEY='suon.prototype.v1';
  const { getAuth, CAREER_KEY } = window.SuonAuth;
- const API_BASE='http://localhost:8000/api/v1';
+ const API_BASE = `${window.location.origin}/api/v1`;
  const clone=o=>JSON.parse(JSON.stringify(o));
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const pad=n=>String(n).padStart(2,'0');
@@ -28,7 +28,9 @@
      localStorage.setItem(KEY,JSON.stringify(state));
    } catch {storageOK=false;}
  }
- let catalogState='loading', noticeFilter='all', stateFilter='', siteFilter='';
+ let catalogState='loading', stateFilter='';
+ const programsPerPage=10;
+ let programPage=1;
  let page='home', tab='liked', query='', selectedKeywords=[], orMode=false, sort='newest', showLiked=false, allGuides=false, guideQuery='', onlyStars=false;
  let calendarMonth=new Date(parse(today).getFullYear(),parse(today).getMonth(),1), miniMonth=new Date(calendarMonth), selectedDay=today, miniDay=today;
  let modal=null, toastTimer, lastFocus=null, recordDirty=false;
@@ -297,8 +299,7 @@
    const q=query.trim().toLocaleLowerCase();
    const priority=p=>closesToday(p)?0:p.isOpen?1:p.recruitmentStatus==='UNKNOWN'?2:p.recruitmentStatus==='CLOSED'?3:4;
    return D.programs
-     .filter(p => p.explorable&&(!siteFilter||p.site===siteFilter))
-     .filter(p => (noticeFilter==='all' || p.noticeKind===noticeFilter) && (!stateFilter || (stateFilter==='OPEN'?p.isOpen:p.recruitmentStatus===stateFilter)) && (!q || `${p.title} ${p.description} ${p.org} ${p.target} ${p.searchText} ${p.tags.join(' ')}`.toLocaleLowerCase().includes(q)) && (!selectedKeywords.length || (orMode ? selectedKeywords.some(t => p.tags.includes(t)) : selectedKeywords.every(t => p.tags.includes(t)))))
+     .filter(p => p.explorable && (!stateFilter || (stateFilter==='OPEN'?p.isOpen:p.recruitmentStatus===stateFilter)) && (!q || `${p.title} ${p.description} ${p.org} ${p.target} ${p.searchText} ${p.tags.join(' ')}`.toLocaleLowerCase().includes(q)) && (!selectedKeywords.length || (orMode ? selectedKeywords.some(t => p.tags.includes(t)) : selectedKeywords.every(t => p.tags.includes(t)))))
      .sort((a,b) => {
        const statusDiff = priority(a) - priority(b);
        if (statusDiff) return statusDiff;
@@ -356,61 +357,176 @@
    if(catalogState==='error') return empty('프로그램을 불러오지 못했어요','서버 연결을 확인하고 다시 시도해 주세요.')+'<button class="secondary-button" data-action="retry-programs">다시 시도</button>';
    return '';
  }
+ function programPagination(totalPages){
+   if(totalPages<=1) return '';
+   const button=(number,label,ariaLabel,disabled=false,current=false)=>
+     `<button type="button" data-action="program-page" data-page="${number}" aria-label="${ariaLabel}"${disabled?' disabled':''}${current?' aria-current="page"':''}>${label}</button>`;
+   const pages=[1];
+   const firstMiddle=Math.max(2,Math.min(programPage-1,totalPages-3));
+   const lastMiddle=Math.min(totalPages-1,Math.max(programPage+1,4));
+   for(let number=firstMiddle;number<=lastMiddle;number++) pages.push(number);
+   pages.push(totalPages);
+   const numbers=pages.map((number,index)=>{
+     const gap=index>0 && number-pages[index-1]>1;
+     return (gap?'<span aria-hidden="true">...</span>':'')+button(number,number,`${number}페이지`,false,number===programPage);
+   }).join('');
+   return `<nav class="program-pagination" aria-label="프로그램 탐색 페이지">${button(programPage-1,'이전','이전 페이지',programPage===1)}${numbers}${button(programPage+1,'다음','다음 페이지',programPage===totalPages)}</nav>`;
+ }
+
  function results(){
    if(catalogState!=='ready') return catalogMessage();
    if(!D.programs.length) return empty('등록된 프로그램이 없어요','');
    const items=filteredPrograms();
+   const totalPages=Math.ceil(items.length/programsPerPage);
+   programPage=Math.min(programPage,Math.max(1,totalPages));
+   const start=(programPage-1)*programsPerPage;
+   const end=Math.min(start+programsPerPage,items.length);
    const options=(values,current)=>Object.entries(values).map(([key,label])=>`<option value="${esc(key)}" ${key===current?'selected':''}>${esc(label)}</option>`).join('');
-   const sites=Object.fromEntries([...new Set(D.programs.map(p=>p.site).filter(Boolean))].map(site=>[site,site]));
-   return `<div class="section-toolbar"><h2>프로그램 탐색 <span class="count">${items.length}</span></h2><div>
-   <select id="notice-filter" aria-label="공지 종류">${options({all:'전체 공지',GENERAL:'일반 프로그램',REVIEW:'확인 필요',UPDATE:'변경 공지'},noticeFilter)}</select>
-   <select id="site-filter" aria-label="출처">${options({'':'전체 출처',...sites},siteFilter)}</select>
-   <select id="recruit-filter" aria-label="모집 상태">${options({'':'전체 모집 상태',OPEN:'모집 중',FIRST_COME:'선착순',ALWAYS_OPEN:'상시',UPCOMING:'예정',CLOSED:'마감',CANCELLED:'취소',UNKNOWN:'미확인'},stateFilter)}</select>
+   return `<div class="section-toolbar"><h2 id="program-results-title" tabindex="-1">프로그램 탐색 <span class="count">${items.length}</span></h2><div>
+   <select id="recruit-filter" aria-label="모집 상태">${options({'':'전체 모집 상태',OPEN:'모집 중',UNKNOWN:'확인 필요',UPCOMING:'예정',CANCELLED:'취소'},stateFilter)}</select>
    <select id="sort" aria-label="검색 결과 정렬">${options({newest:'등록일순',deadline:'마감일 빠른순'},sort)}</select>
-   </div></div><div class="program-grid">${items.length?items.map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','검색이나 필터를 조정해 보세요.',true)}</div>`;
+   </div></div><div class="program-grid">${items.length?items.slice(start,end).map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','검색이나 필터를 조정해 보세요.',true)}</div>
+   ${items.length?`<div class="program-pagination-footer">${programPagination(totalPages)}<p>전체 ${items.length}개 중 ${start+1}~${end}개 표시</p></div>`:''}`;
  }
- function keywordUI(){return `<div class="keyword-title"><span>관심 키워드로 찾아보세요</span><button class="text-button" data-action="clear-keywords">전체 삭제</button></div><div class="keywords">${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}</div>${selectedKeywords.length?`<div class="selected-keywords" aria-label="선택한 키워드">${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}</div>`:''}<div class="search-options"><label><input type="checkbox" id="or-mode" ${orMode?'checked':''}>선택한 키워드 중 하나 이상 포함 <small>${orMode?'OR 검색 · 하나라도 포함하면 표시':'AND 검색 · 기본값은 모든 키워드를 포함'}</small></label></div>`;}
- function home(){
-   const auth = getAuth();
-   const isLoggedIn = Boolean(auth.token);
-   const userName = auth.name || '사용자';
-   const homeTitle = isLoggedIn
-     ? `${esc(userName)}님, 오늘은 어떤 경험을 쌓아볼까요?`
-     : '환영합니다, 오늘은 어떤 경험을 쌓아볼까요?';
-   const bannerSub = isLoggedIn
-     ? `${esc(userName)}님의 다음 한 걸음, SU:ON이 함께할게요.`
-     : 'SU:ON과 함께 나만의 다음 한 걸음을 시작해 보세요.';
-   const reminderBanner = isLoggedIn ? (window.SuonMyPage?.renderDeadlineBanner?.(state, today) || '') : '';
-   return heading('MY NEXT STEP',homeTitle,'나에게 맞는 비교과 프로그램을 찾고, 새로운 가능성을 만나보세요.')+reminderBanner+`<div class="home-layout"><section class="content-column" aria-label="프로그램 탐색"><div class="welcome-banner"><div class="eyebrow">MAKE YOUR OWN POSSIBILITY</div><h2>오늘의 작은 도전이,<br>내일의 나를 만드니까.</h2><p>${bannerSub}</p><div class="banner-art" aria-hidden="true"><div class="orbit"></div><div class="orbit two"></div><span class="banner-star">✳</span><i class="banner-dot"></i></div></div><div class="panel search-panel"><form class="search-box" id="search-form">${icon('search')}<input id="program-search" type="search" value="${esc(query)}" placeholder="어떤 프로그램을 찾고 있나요?" aria-label="프로그램명 또는 키워드 검색"><button class="primary-button" type="submit">검색</button></form><div id="keyword-controls">${keywordUI()}</div></div><div id="program-results" aria-live="polite">${results()}</div></section><aside class="right-column" aria-label="일정 및 할 일">
-  <section class="panel mini-calendar" id="mini-calendar">${miniCalendar()}</section>
-  <section class="panel todo-panel" id="home-todos">${homeTodos()}</section>
-  <section class="panel" aria-label="관련 사이트 바로가기" style="padding:18px 20px;">
-    <div class="panel-title" style="margin-bottom:10px;">
-      <h2>관련 사이트 바로가기</h2>
-    </div>
-    <div style="display:grid;gap:8px;">
-      <a href="https://www.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
-        <span>수원대학교 홈페이지</span><span>↗</span>
-      </a>
-      <a href="https://portal.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
-        <span>수원대 통합정보시스템(포털)</span><span>↗</span>
-      </a>
-      <a href="https://canvas.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
-        <span>수원대 이러닝 (Canvas)</span><span>↗</span>
-      </a>
-      <a href="https://lib.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
-        <span>수원대학교 중앙도서관</span><span>↗</span>
-      </a>
-    </div>
-  </section>
-  <section class="tip-panel">
-    <div class="eyebrow">A LITTLE REMINDER</div>
-    <strong>경험을 기록하면, 성장도 보여요 ✧</strong>
-    <p>참여한 프로그램의 메모와 파일을<br>비교과 로드맵에 차곡차곡 모아보세요.</p>
-    <button class="text-button" data-action="go-roadmap">나의 로드맵 보러 가기 ↗</button>
-  </section>
-</aside></div>`;
+
+ function resetProgramPage(){
+   programPage=1;
+   $('#program-results').innerHTML=results();
  }
+ 
+function keywordUI(){
+  return `<div class="keyword-title">
+    <span>관심 키워드로 찾아보세요</span>
+    <button class="text-button" data-action="clear-keywords">전체 삭제</button>
+  </div>
+  <div class="keywords">
+    ${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}
+  </div>
+  ${selectedKeywords.length?`
+    <div class="selected-keywords" aria-label="선택한 키워드">
+      ${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}
+    </div>
+  `:''}
+  <div class="search-options">
+    <label>
+      <input type="checkbox" id="or-mode" ${orMode?'checked':''}>
+      선택한 키워드 중 하나라도 포함 시 표시
+    </label>
+  </div>`;
+}
+
+function home(){
+  const auth = getAuth();
+  const isLoggedIn = Boolean(auth.token);
+  const userName = auth.name || '사용자';
+
+  const homeTitle = isLoggedIn
+    ? `${esc(userName)}님, 오늘은 어떤 경험을 쌓아볼까요?`
+    : '환영합니다, 오늘은 어떤 경험을 쌓아볼까요?';
+
+  const bannerSub = isLoggedIn
+    ? `${esc(userName)}님의 다음 한 걸음, SU:ON이 함께할게요.`
+    : 'SU:ON과 함께 나만의 다음 한 걸음을 시작해 보세요.';
+
+  const reminderBanner = isLoggedIn
+    ? (window.SuonMyPage?.renderDeadlineBanner?.(state, today) || '')
+    : '';
+
+  return heading(
+    'MY NEXT STEP',
+    homeTitle,
+    '나에게 맞는 비교과 프로그램을 찾고, 새로운 가능성을 만나보세요.'
+  ) + reminderBanner + `
+    <div class="home-layout">
+      <section class="content-column" aria-label="프로그램 탐색">
+
+        <div class="welcome-banner">
+          <div class="eyebrow">MAKE YOUR OWN POSSIBILITY</div>
+          <h2>오늘의 작은 도전이,<br>내일의 나를 만드니까.</h2>
+          <p>${bannerSub}</p>
+          <div class="banner-art" aria-hidden="true">
+            <svg viewBox="0 0 160 160" width="100%" height="100%" style="display:block;overflow:visible;">
+              <ellipse cx="80" cy="80" rx="65" ry="65" fill="none" stroke="rgba(20, 45, 78, 0.53)" stroke-width="1" transform="rotate(-25 80 80)"/>
+              <ellipse cx="80" cy="80" rx="77" ry="40" fill="none" stroke="rgba(20, 45, 78, 0.53)" stroke-width="1" transform="rotate(45 80 80)"/>
+              <circle cx="14" cy="39" r="7" fill="#FFD447"/>
+              <g transform="translate(83, 83) rotate(12)">
+                <path d="M-3 -34 H3 V34 H-3 Z M-29.4 -17 L29.4 17 L26.4 22.2 L-32.4 -11.8 Z M29.4 -17 L-29.4 17 L-26.4 22.2 L32.4 -11.8 Z" fill="rgba(20, 45, 78, 0.13)" transform="translate(4, 5)"/>
+                <path d="M-3 -34 H3 V34 H-3 Z M-29.4 -17 L29.4 17 L26.4 22.2 L-32.4 -11.8 Z M29.4 -17 L-29.4 17 L-26.4 22.2 L32.4 -11.8 Z" fill="#52647a"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="panel search-panel">
+          <form class="search-box" id="search-form">
+            ${icon('search')}
+            <input
+              id="program-search"
+              type="search"
+              value="${esc(query)}"
+              placeholder="어떤 프로그램을 찾고 있나요?"
+              aria-label="프로그램명 또는 키워드 검색"
+            >
+            <button class="primary-button" type="submit">검색</button>
+          </form>
+          <div id="keyword-controls">${keywordUI()}</div>
+        </div>
+
+        <div id="program-results" aria-live="polite">
+          ${results()}
+        </div>
+      </section>
+
+      <aside class="right-column" aria-label="일정 및 할 일">
+
+        <section class="panel mini-calendar" id="mini-calendar">
+          ${miniCalendar()}
+        </section>
+
+        <section class="panel todo-panel" id="home-todos">
+          ${homeTodos()}
+        </section>
+
+        <section class="panel" aria-label="관련 사이트 바로가기" style="padding:18px 20px;">
+          <div class="panel-title" style="margin-bottom:10px;">
+            <h2>관련 사이트 바로가기</h2>
+          </div>
+
+          <div style="display:grid;gap:8px;">
+
+            <a href="https://www.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+              <span>수원대학교 홈페이지</span><span>↗</span>
+            </a>
+
+            <a href="https://portal.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+              <span>수원대 통합정보시스템(포털)</span><span>↗</span>
+            </a>
+
+            <a href="https://canvas.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+              <span>수원대 이러닝 (Canvas)</span><span>↗</span>
+            </a>
+
+            <a href="https://lib.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+              <span>수원대학교 중앙도서관</span><span>↗</span>
+            </a>
+
+          </div>
+        </section>
+
+        <section class="tip-panel">
+          <div class="eyebrow">A LITTLE REMINDER</div>
+          <strong>경험을 기록하면, 성장도 보여요 ✧</strong>
+          <p>참여한 프로그램의 메모와 파일을<br>비교과 로드맵에 차곡차곡 모아보세요.</p>
+          <button class="text-button" data-action="go-roadmap">
+            나의 로드맵 보러 가기 ↗
+          </button>
+        </section>
+
+      </aside>
+    </div>
+  `;
+}
+
 
  function signupPage(){
    const majors = window.SuonMyPage?.SUWON_MAJORS || ['컴퓨터공학과', '경영학과', '간호학과', '자유전공학부'];
@@ -872,24 +988,33 @@
        <input class="form-input" type="password" id="login-password" name="password" required placeholder="비밀번호를 입력해 주세요">
        
        <div class="modal-actions">
-         ${auth.token
-           ? '<button type="button" class="secondary-button" data-action="major-settings">학과 설정</button><button type="button" class="secondary-button" data-action="logout">로그아웃</button>'
-           : '<button type="button" class="secondary-button" data-action="go-signup">회원가입 페이지로 이동</button>'}
-         <button class="primary-button" type="submit">로그인</button>
-       </div>
-     </form>
-   `, 'SU:ON 로그인');
-   setTimeout(() => $('#login-student-id')?.focus(), 30);
+      ${auth.token
+        ? '<button type="button" class="secondary-button" data-action="major-settings">학과 설정</button><button type="button" class="secondary-button" data-action="logout">로그아웃</button>'
+        : ''}
+      <button class="primary-button" type="submit">로그인</button>
+    </div>
+  </form>
+`, 'SU:ON 로그인');
+setTimeout(() => $('#login-student-id')?.focus(), 30);
  }
 
  document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
    if(a==='like'||a==='apply'){const key=a==='like'?'liked':'applied';await toggle(key,id);refreshState();toast(a==='like'?(has('liked',id)?'찜한 프로그램에 추가했어요.':'찜을 해제했어요.'):(has('applied',id)?'신청 완료로 표시했어요. 실제 신청은 진행되지 않습니다.':'신청 완료 표시를 해제했어요.'));}
    else if(a==='open-link'){const p=getProgram(id);if(!p||!p.link)return;const copied=await copyText(p.title);toast(copied?`제목을 복사했어요! 게시판 검색창에 붙여넣기(Ctrl+V) 하세요.`:'공지 페이지로 이동합니다.');window.open(p.link,'_blank','noopener,noreferrer');}
    else if(a==='detail')detail(id);
-   else if(a==='keyword'){const k=D.keywords[Number(b.dataset.index)];selectedKeywords=selectedKeywords.includes(k)?selectedKeywords.filter(t=>t!==k):[...selectedKeywords,k];$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
-   else if(a==='clear-keywords'){selectedKeywords=[];$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
+   else if(a==='program-page'){
+     const nextPage=Number(b.dataset.page);
+     if(b.disabled||nextPage===programPage) return;
+     programPage=nextPage;
+     const container=$('#program-results');
+     container.innerHTML=results();
+     $('#program-results-title').focus({preventScroll:true});
+     container.scrollIntoView({block:'start'});
+   }
+   else if(a==='keyword'){const k=D.keywords[Number(b.dataset.index)];selectedKeywords=selectedKeywords.includes(k)?selectedKeywords.filter(t=>t!==k):[...selectedKeywords,k];$('#keyword-controls').innerHTML=keywordUI();resetProgramPage();}
+   else if(a==='clear-keywords'){selectedKeywords=[];$('#keyword-controls').innerHTML=keywordUI();resetProgramPage();}
    else if(a==='retry-programs')loadPrograms();
-   else if(a==='reset-search'){query='';selectedKeywords=[];orMode=false;noticeFilter='all';stateFilter='';siteFilter='';render();}
+   else if(a==='reset-search'){query='';selectedKeywords=[];orMode=false;stateFilter='';programPage=1;render();}
    else if(a==='tab'){tab=b.dataset.tab;render();}
    else if(a==='mini-prev'||a==='mini-next'){miniMonth=new Date(miniMonth.getFullYear(),miniMonth.getMonth()+(a==='mini-prev'?-1:1),1);miniDay=iso(miniMonth);$('#mini-calendar').innerHTML=miniCalendar();}
    else if(a==='mini-day'){miniDay=b.dataset.date;miniMonth=new Date(parse(miniDay).getFullYear(),parse(miniDay).getMonth(),1);$('#mini-calendar').innerHTML=miniCalendar();}
@@ -927,7 +1052,7 @@
      if(guide?.pageUrl) location.assign(guide.pageUrl);
      else guideDetail(id);
    }
-   else if(a==='guide-programs'){const g=D.guides.find(g=>g.id===id);selectedKeywords=[];orMode=false;query=g.name;noticeFilter='all';stateFilter='';closeModal(true);location.hash='home';if(page==='home')render();}
+   else if(a==='guide-programs'){const g=D.guides.find(g=>g.id===id);selectedKeywords=[];orMode=false;query=g.name;stateFilter='';programPage=1;closeModal(true);location.hash='home';if(page==='home')render();}
    else if(a==='only-stars'){onlyStars=!onlyStars;render();}
    else if(a==='star'){saveDraft();await toggle('stars',id);refreshState();}
    else if(a==='record')record(id);
@@ -994,7 +1119,7 @@ document.addEventListener('click', e => {
   }
 });
 
- document.addEventListener('submit',async e=>{const form=e.target;if(form.id==='search-form'){e.preventDefault();query=$('#program-search').value;$('#program-results').innerHTML=results();}
+ document.addEventListener('submit',async e=>{const form=e.target;if(form.id==='search-form'){e.preventDefault();query=$('#program-search').value;resetProgramPage();}
    else if(form.id==='guide-search-form'){e.preventDefault();guideQuery=$('#guide-search').value;$('#guide-results').innerHTML=guideCards();}
    else if(form.id==='todo-form'){
      e.preventDefault();
@@ -1219,12 +1344,10 @@ document.addEventListener('click', e => {
    }
  });
 
- document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;$('#program-results').innerHTML=results();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');});
- document.addEventListener('change',async e=>{const el=e.target;if(el.id==='or-mode'){orMode=el.checked;$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
-   else if(el.id==='site-filter'){siteFilter=el.value;$('#program-results').innerHTML=results();}
-   else if(el.id==='notice-filter'){noticeFilter=el.value;$('#program-results').innerHTML=results();}
-   else if(el.id==='recruit-filter'){stateFilter=el.value;$('#program-results').innerHTML=results();}
-   else if(el.id==='sort'){sort=el.value;$('#program-results').innerHTML=results();}
+ document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;resetProgramPage();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');});
+ document.addEventListener('change',async e=>{const el=e.target;if(el.id==='or-mode'){orMode=el.checked;$('#keyword-controls').innerHTML=keywordUI();resetProgramPage();}
+   else if(el.id==='recruit-filter'){stateFilter=el.value;resetProgramPage();}
+   else if(el.id==='sort'){sort=el.value;resetProgramPage();}
    else if(el.id==='major-college'){
      const search=$('#major-search'), select=$('#major-choice');
      search.value='';search.disabled=select.disabled=!el.value;select.innerHTML=majorSelectOptions(el.value);
