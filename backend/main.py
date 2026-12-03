@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Optional
 import json
 import os
+import shutil
 import uuid
 import jwt
 from dotenv import load_dotenv
@@ -431,6 +432,21 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 @app.get("/api/v1/users/me", response_model=UserResponse)
 def read_me(current_user: User = Depends(get_current_user)):
     return serialize_user(current_user)
+
+
+@app.delete("/api/v1/users/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    user_folder = UPLOAD_DIR / str(current_user.id)
+    if user_folder.exists() and user_folder.is_dir():
+        shutil.rmtree(user_folder, ignore_errors=True)
+
+    db.query(RecordFile).filter(RecordFile.user_id == current_user.id).delete(synchronize_session=False)
+    db.query(ProgramRecord).filter(ProgramRecord.user_id == current_user.id).delete(synchronize_session=False)
+    db.query(Todo).filter(Todo.user_id == current_user.id).delete(synchronize_session=False)
+    db.query(UserProgramState).filter(UserProgramState.user_id == current_user.id).delete(synchronize_session=False)
+    db.delete(current_user)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.patch("/api/v1/users/me/profile", response_model=UserResponse)
