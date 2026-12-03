@@ -71,3 +71,13 @@
 .program-detail-course .detail-grid{grid-template-columns:max-content minmax(0,1fr);margin:8px 0 0;padding:10px}
 .program-detail-course dd,.program-source-intro p{overflow-wrap:anywhere;white-space:pre-line}
 .program-source-intro summary{font-weight:650;cursor:pointer}
+
+#program-results{scroll-margin-top:16px}
+.program-pagination-footer{margin-top:20px;text-align:center}
+.program-pagination-footer p{margin:8px 0 0;color:var(--muted);font-size:12px}
+.program-pagination{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
+.program-pagination button{min-width:34px;min-height:36px;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:12px}
+.program-pagination button[aria-current="page"]{border-color:var(--ink);background:var(--ink);color:#fff;font-weight:650}
+@media(max-width:700px){
+  #program-results{scroll-margin-top:81px}
+}

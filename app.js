@@ -28,7 +28,9 @@
      localStorage.setItem(KEY,JSON.stringify(state));
    } catch {storageOK=false;}
  }
- let catalogState='loading', noticeFilter='all', stateFilter='', siteFilter='';
+ let catalogState='loading', stateFilter='';
+ const programsPerPage=10;
+ let programPage=1;
  let page='home', tab='liked', query='', selectedKeywords=[], orMode=false, sort='newest', showLiked=false, allGuides=false, guideQuery='', onlyStars=false;
  let calendarMonth=new Date(parse(today).getFullYear(),parse(today).getMonth(),1), miniMonth=new Date(calendarMonth), selectedDay=today, miniDay=today;
  let modal=null, toastTimer, lastFocus=null, recordDirty=false;
@@ -297,8 +299,7 @@
    const q=query.trim().toLocaleLowerCase();
    const priority=p=>closesToday(p)?0:p.isOpen?1:p.recruitmentStatus==='UNKNOWN'?2:p.recruitmentStatus==='CLOSED'?3:4;
    return D.programs
-     .filter(p => p.explorable&&(!siteFilter||p.site===siteFilter))
-     .filter(p => (noticeFilter==='all' || p.noticeKind===noticeFilter) && (!stateFilter || (stateFilter==='OPEN'?p.isOpen:p.recruitmentStatus===stateFilter)) && (!q || `${p.title} ${p.description} ${p.org} ${p.target} ${p.searchText} ${p.tags.join(' ')}`.toLocaleLowerCase().includes(q)) && (!selectedKeywords.length || (orMode ? selectedKeywords.some(t => p.tags.includes(t)) : selectedKeywords.every(t => p.tags.includes(t)))))
+     .filter(p => p.explorable && (!stateFilter || (stateFilter==='OPEN'?p.isOpen:p.recruitmentStatus===stateFilter)) && (!q || `${p.title} ${p.description} ${p.org} ${p.target} ${p.searchText} ${p.tags.join(' ')}`.toLocaleLowerCase().includes(q)) && (!selectedKeywords.length || (orMode ? selectedKeywords.some(t => p.tags.includes(t)) : selectedKeywords.every(t => p.tags.includes(t)))))
      .sort((a,b) => {
        const statusDiff = priority(a) - priority(b);
        if (statusDiff) return statusDiff;
@@ -356,18 +357,41 @@
    if(catalogState==='error') return empty('프로그램을 불러오지 못했어요','서버 연결을 확인하고 다시 시도해 주세요.')+'<button class="secondary-button" data-action="retry-programs">다시 시도</button>';
    return '';
  }
+ function programPagination(totalPages){
+   if(totalPages<=1) return '';
+   const button=(number,label,ariaLabel,disabled=false,current=false)=>
+     `<button type="button" data-action="program-page" data-page="${number}" aria-label="${ariaLabel}"${disabled?' disabled':''}${current?' aria-current="page"':''}>${label}</button>`;
+   const pages=[1];
+   const firstMiddle=Math.max(2,Math.min(programPage-1,totalPages-3));
+   const lastMiddle=Math.min(totalPages-1,Math.max(programPage+1,4));
+   for(let number=firstMiddle;number<=lastMiddle;number++) pages.push(number);
+   pages.push(totalPages);
+   const numbers=pages.map((number,index)=>{
+     const gap=index>0 && number-pages[index-1]>1;
+     return (gap?'<span aria-hidden="true">...</span>':'')+button(number,number,`${number}페이지`,false,number===programPage);
+   }).join('');
+   return `<nav class="program-pagination" aria-label="프로그램 탐색 페이지">${button(programPage-1,'이전','이전 페이지',programPage===1)}${numbers}${button(programPage+1,'다음','다음 페이지',programPage===totalPages)}</nav>`;
+ }
+
  function results(){
    if(catalogState!=='ready') return catalogMessage();
    if(!D.programs.length) return empty('등록된 프로그램이 없어요','');
    const items=filteredPrograms();
+   const totalPages=Math.ceil(items.length/programsPerPage);
+   programPage=Math.min(programPage,Math.max(1,totalPages));
+   const start=(programPage-1)*programsPerPage;
+   const end=Math.min(start+programsPerPage,items.length);
    const options=(values,current)=>Object.entries(values).map(([key,label])=>`<option value="${esc(key)}" ${key===current?'selected':''}>${esc(label)}</option>`).join('');
-   const sites=Object.fromEntries([...new Set(D.programs.map(p=>p.site).filter(Boolean))].map(site=>[site,site]));
-   return `<div class="section-toolbar"><h2>프로그램 탐색 <span class="count">${items.length}</span></h2><div>
-   <select id="notice-filter" aria-label="공지 종류">${options({all:'전체 공지',GENERAL:'일반 프로그램',REVIEW:'확인 필요',UPDATE:'변경 공지'},noticeFilter)}</select>
-   <select id="site-filter" aria-label="출처">${options({'':'전체 출처',...sites},siteFilter)}</select>
-   <select id="recruit-filter" aria-label="모집 상태">${options({'':'전체 모집 상태',OPEN:'모집 중',FIRST_COME:'선착순',ALWAYS_OPEN:'상시',UPCOMING:'예정',CLOSED:'마감',CANCELLED:'취소',UNKNOWN:'미확인'},stateFilter)}</select>
+   return `<div class="section-toolbar"><h2 id="program-results-title" tabindex="-1">프로그램 탐색 <span class="count">${items.length}</span></h2><div>
+   <select id="recruit-filter" aria-label="모집 상태">${options({'':'전체 모집 상태',OPEN:'모집 중',UNKNOWN:'확인 필요',UPCOMING:'예정',CANCELLED:'취소'},stateFilter)}</select>
    <select id="sort" aria-label="검색 결과 정렬">${options({newest:'등록일순',deadline:'마감일 빠른순'},sort)}</select>
-   </div></div><div class="program-grid">${items.length?items.map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','검색이나 필터를 조정해 보세요.',true)}</div>`;
+   </div></div><div class="program-grid">${items.length?items.slice(start,end).map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','검색이나 필터를 조정해 보세요.',true)}</div>
+   ${items.length?`<div class="program-pagination-footer">${programPagination(totalPages)}<p>전체 ${items.length}개 중 ${start+1}~${end}개 표시</p></div>`:''}`;
+ }
+
+ function resetProgramPage(){
+   programPage=1;
+   $('#program-results').innerHTML=results();
  }
  
 function keywordUI(){
@@ -973,10 +997,19 @@ function home(){
    if(a==='like'||a==='apply'){const key=a==='like'?'liked':'applied';await toggle(key,id);refreshState();toast(a==='like'?(has('liked',id)?'찜한 프로그램에 추가했어요.':'찜을 해제했어요.'):(has('applied',id)?'신청 완료로 표시했어요. 실제 신청은 진행되지 않습니다.':'신청 완료 표시를 해제했어요.'));}
    else if(a==='open-link'){const p=getProgram(id);if(!p||!p.link)return;const copied=await copyText(p.title);toast(copied?`제목을 복사했어요! 게시판 검색창에 붙여넣기(Ctrl+V) 하세요.`:'공지 페이지로 이동합니다.');window.open(p.link,'_blank','noopener,noreferrer');}
    else if(a==='detail')detail(id);
-   else if(a==='keyword'){const k=D.keywords[Number(b.dataset.index)];selectedKeywords=selectedKeywords.includes(k)?selectedKeywords.filter(t=>t!==k):[...selectedKeywords,k];$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
-   else if(a==='clear-keywords'){selectedKeywords=[];$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
+   else if(a==='program-page'){
+     const nextPage=Number(b.dataset.page);
+     if(b.disabled||nextPage===programPage) return;
+     programPage=nextPage;
+     const container=$('#program-results');
+     container.innerHTML=results();
+     $('#program-results-title').focus({preventScroll:true});
+     container.scrollIntoView({block:'start'});
+   }
+   else if(a==='keyword'){const k=D.keywords[Number(b.dataset.index)];selectedKeywords=selectedKeywords.includes(k)?selectedKeywords.filter(t=>t!==k):[...selectedKeywords,k];$('#keyword-controls').innerHTML=keywordUI();resetProgramPage();}
+   else if(a==='clear-keywords'){selectedKeywords=[];$('#keyword-controls').innerHTML=keywordUI();resetProgramPage();}
    else if(a==='retry-programs')loadPrograms();
-   else if(a==='reset-search'){query='';selectedKeywords=[];orMode=false;noticeFilter='all';stateFilter='';siteFilter='';render();}
+   else if(a==='reset-search'){query='';selectedKeywords=[];orMode=false;stateFilter='';programPage=1;render();}
    else if(a==='tab'){tab=b.dataset.tab;render();}
    else if(a==='mini-prev'||a==='mini-next'){miniMonth=new Date(miniMonth.getFullYear(),miniMonth.getMonth()+(a==='mini-prev'?-1:1),1);miniDay=iso(miniMonth);$('#mini-calendar').innerHTML=miniCalendar();}
    else if(a==='mini-day'){miniDay=b.dataset.date;miniMonth=new Date(parse(miniDay).getFullYear(),parse(miniDay).getMonth(),1);$('#mini-calendar').innerHTML=miniCalendar();}
@@ -1014,7 +1047,7 @@ function home(){
      if(guide?.pageUrl) location.assign(guide.pageUrl);
      else guideDetail(id);
    }
-   else if(a==='guide-programs'){const g=D.guides.find(g=>g.id===id);selectedKeywords=[];orMode=false;query=g.name;noticeFilter='all';stateFilter='';closeModal(true);location.hash='home';if(page==='home')render();}
+   else if(a==='guide-programs'){const g=D.guides.find(g=>g.id===id);selectedKeywords=[];orMode=false;query=g.name;stateFilter='';programPage=1;closeModal(true);location.hash='home';if(page==='home')render();}
    else if(a==='only-stars'){onlyStars=!onlyStars;render();}
    else if(a==='star'){saveDraft();await toggle('stars',id);refreshState();}
    else if(a==='record')record(id);
@@ -1081,7 +1114,7 @@ document.addEventListener('click', e => {
   }
 });
 
- document.addEventListener('submit',async e=>{const form=e.target;if(form.id==='search-form'){e.preventDefault();query=$('#program-search').value;$('#program-results').innerHTML=results();}
+ document.addEventListener('submit',async e=>{const form=e.target;if(form.id==='search-form'){e.preventDefault();query=$('#program-search').value;resetProgramPage();}
    else if(form.id==='guide-search-form'){e.preventDefault();guideQuery=$('#guide-search').value;$('#guide-results').innerHTML=guideCards();}
    else if(form.id==='todo-form'){
      e.preventDefault();
@@ -1306,12 +1339,10 @@ document.addEventListener('click', e => {
    }
  });
 
- document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;$('#program-results').innerHTML=results();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');});
- document.addEventListener('change',async e=>{const el=e.target;if(el.id==='or-mode'){orMode=el.checked;$('#keyword-controls').innerHTML=keywordUI();$('#program-results').innerHTML=results();}
-   else if(el.id==='site-filter'){siteFilter=el.value;$('#program-results').innerHTML=results();}
-   else if(el.id==='notice-filter'){noticeFilter=el.value;$('#program-results').innerHTML=results();}
-   else if(el.id==='recruit-filter'){stateFilter=el.value;$('#program-results').innerHTML=results();}
-   else if(el.id==='sort'){sort=el.value;$('#program-results').innerHTML=results();}
+ document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;resetProgramPage();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');});
+ document.addEventListener('change',async e=>{const el=e.target;if(el.id==='or-mode'){orMode=el.checked;$('#keyword-controls').innerHTML=keywordUI();resetProgramPage();}
+   else if(el.id==='recruit-filter'){stateFilter=el.value;resetProgramPage();}
+   else if(el.id==='sort'){sort=el.value;resetProgramPage();}
    else if(el.id==='major-college'){
      const search=$('#major-search'), select=$('#major-choice');
      search.value='';search.disabled=select.disabled=!el.value;select.innerHTML=majorSelectOptions(el.value);
