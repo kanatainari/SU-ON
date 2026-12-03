@@ -7,6 +7,7 @@
 /* Keep supporting information readable, including on smaller laptop displays. */
 .program-org{font-size:11px;color:#52647a}.program-description{font-size:12px;color:#52647a;min-height:44px}.program-dates{font-size:11px;color:#52647a}.program-dates span{color:#52647a}.card-tags span{font-size:10px;color:#52647a}.views{font-size:10px;color:#52647a}.apply-button{font-size:11px;color:#52647a}.keyword{font-size:11px;color:#52647a}.search-options{font-size:11px;color:#52647a}.search-options small{color:#52647a;background:#f7f8fa;padding:2px 7px;border-radius:4px}.todo-text{font-size:12px;color:#52647a}.subtle{color:#52647a}.program-card .program-title{color:#142D4E}.mini-day{font-size:11px;color:#52647a}.mini-day.outside{color:#52647a}.mini-day.selected{color:#142D4E}.calendar-event{font-size:9px}.guide-meta h3{font-size:13px}.guide-meta p{font-size:10px;color:#52647a}.guide-meta button{font-size:11px}.page-heading p{color:#52647a}.tip-panel p{color:#52647a}.todo-text.done{color:#52647a}.search-options input[type=checkbox]{margin:0}
 @media(max-width:700px){.program-description{min-height:auto}.program-dates{font-size:11px}.calendar-event{font-size:8px}.guide-meta h3{font-size:11px}.guide-meta p{font-size:9px}.guide-meta button{font-size:10px}}
+@media(max-width:700px){.banner-art{right:10px;top:14px;width:92px;height:92px;opacity:.55;transform:none}.orbit{width:74px;height:74px;top:9px;left:9px}.orbit.two{width:88px;height:46px;top:23px;left:2px}.banner-star{font-size:44px;top:22px;left:25px}.banner-dot{width:9px;height:9px;top:17px;left:7px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;scroll-behavior:auto!important}.program-card:hover{transform:none}}.guide-image-cover{position:relative}
 .guide-major-profile{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 16px;margin:0 0 22px}
 .guide-major-profile strong{margin-inline-end:8px}
@@ -80,4 +81,11 @@
 .program-pagination button[aria-current="page"]{border-color:var(--ink);background:var(--ink);color:#fff;font-weight:650}
 @media(max-width:700px){
   #program-results{scroll-margin-top:81px}
+}
+
+#login-button { white-space: nowrap !important; flex-shrink: 0 !important; }
+
+@media(max-width:700px){
+  .welcome-banner{padding:20px 18px;min-height:136px}
+  .banner-art{right:10px;top:24px;width:88px;height:88px;opacity:.75;transform:none}
 }

@@ -445,10 +445,15 @@ function home(){
           <h2>오늘의 작은 도전이,<br>내일의 나를 만드니까.</h2>
           <p>${bannerSub}</p>
           <div class="banner-art" aria-hidden="true">
-            <div class="orbit"></div>
-            <div class="orbit two"></div>
-            <span class="banner-star">✳</span>
-            <i class="banner-dot"></i>
+            <svg viewBox="0 0 160 160" width="100%" height="100%" style="display:block;overflow:visible;">
+              <ellipse cx="80" cy="80" rx="65" ry="65" fill="none" stroke="rgba(20, 45, 78, 0.53)" stroke-width="1" transform="rotate(-25 80 80)"/>
+              <ellipse cx="80" cy="80" rx="77" ry="40" fill="none" stroke="rgba(20, 45, 78, 0.53)" stroke-width="1" transform="rotate(45 80 80)"/>
+              <circle cx="14" cy="39" r="7" fill="#FFD447"/>
+              <g transform="translate(83, 83) rotate(12)">
+                <path d="M-3 -34 H3 V34 H-3 Z M-29.4 -17 L29.4 17 L26.4 22.2 L-32.4 -11.8 Z M29.4 -17 L-29.4 17 L-26.4 22.2 L32.4 -11.8 Z" fill="rgba(20, 45, 78, 0.13)" transform="translate(4, 5)"/>
+                <path d="M-3 -34 H3 V34 H-3 Z M-29.4 -17 L29.4 17 L26.4 22.2 L-32.4 -11.8 Z M29.4 -17 L-29.4 17 L-26.4 22.2 L32.4 -11.8 Z" fill="#52647a"/>
+              </g>
+            </svg>
           </div>
         </div>
 
@@ -983,14 +988,14 @@ function home(){
        <input class="form-input" type="password" id="login-password" name="password" required placeholder="비밀번호를 입력해 주세요">
        
        <div class="modal-actions">
-         ${auth.token
-           ? '<button type="button" class="secondary-button" data-action="major-settings">학과 설정</button><button type="button" class="secondary-button" data-action="logout">로그아웃</button>'
-           : '<button type="button" class="secondary-button" data-action="go-signup">회원가입 페이지로 이동</button>'}
-         <button class="primary-button" type="submit">로그인</button>
-       </div>
-     </form>
-   `, 'SU:ON 로그인');
-   setTimeout(() => $('#login-student-id')?.focus(), 30);
+      ${auth.token
+        ? '<button type="button" class="secondary-button" data-action="major-settings">학과 설정</button><button type="button" class="secondary-button" data-action="logout">로그아웃</button>'
+        : ''}
+      <button class="primary-button" type="submit">로그인</button>
+    </div>
+  </form>
+`, 'SU:ON 로그인');
+setTimeout(() => $('#login-student-id')?.focus(), 30);
  }
 
  document.addEventListener('click',async e=>{const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action,id=b.dataset.id;
