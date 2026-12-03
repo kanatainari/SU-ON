@@ -183,7 +183,9 @@
     const auth = window.SuonAuth?.getAuth?.() || {};
     const isLoggedIn = Boolean(auth.token);
     const meta = isLoggedIn ? getProfileMeta() : { grade: '선택 안됨', major: '선택 안됨' };
-    const displayName = isLoggedIn ? (auth.name || '사용자') : '';
+    const savedGrade = sessionStorage.getItem('suon_grade') || auth.grade || meta.grade || '선택 안됨';
+    const savedMajor = sessionStorage.getItem('suon_major') || auth.major || meta.major || '선택 안됨';
+    const displayName = isLoggedIn ? (sessionStorage.getItem('suon_display_name') || auth.name || '사용자') : '';
 
     const profileEl = document.querySelector('#sidebar-profile, .sidebar .profile');
     const titleEl = document.querySelector('#sidebar-profile-title');
@@ -196,9 +198,9 @@
       profileEl.style.display = isLoggedIn ? '' : 'none';
     }
     if (titleEl && isLoggedIn) {
-      titleEl.innerHTML = `${esc(displayName)} <span>${esc(meta.grade || '선택 안됨')}</span>`;
+      titleEl.innerHTML = `${esc(displayName)} <span style="white-space:nowrap;flex-shrink:0;display:inline-block;">${esc(savedGrade || '선택 안됨')}</span>`;
     }
-    if (subEl && isLoggedIn) subEl.textContent = meta.major || '선택 안됨';
+    if (subEl && isLoggedIn) subEl.textContent = savedMajor || '선택 안됨';
     if (careerBox) {
       careerBox.hidden = !isLoggedIn;
       careerBox.style.display = isLoggedIn ? '' : 'none';
@@ -559,41 +561,39 @@
       saveProfileMeta({ grade: gradeVal, major: majorVal });
       try {
         sessionStorage.setItem('suon_display_name', nameVal);
-        sessionStorage.setItem('suon_grade', gradeVal);
-        sessionStorage.setItem('suon_major', majorVal);
-        sessionStorage.setItem('suon_career', careerVal);
+        if (gradeVal && gradeVal !== '선택 안됨') sessionStorage.setItem('suon_grade', gradeVal);
+        else sessionStorage.removeItem('suon_grade');
+        if (majorVal && majorVal !== '선택 안됨') sessionStorage.setItem('suon_major', majorVal);
+        else sessionStorage.removeItem('suon_major');
+        if (careerVal && careerVal !== '선택 안됨') sessionStorage.setItem('suon_career', careerVal);
+        else sessionStorage.removeItem('suon_career');
       } catch {}
 
       const auth = window.SuonAuth?.getAuth?.() || {};
       if (auth.token && !auth.token.startsWith('local-token-')) {
-        try {
-          await fetch(`${API_BASE}/users/me/profile`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${auth.token}`
-            },
-            body: JSON.stringify({ 
-              name: nameVal,
-              grade: gradeVal === '선택 안됨' ? '' : gradeVal,
-              major: majorVal === '선택 안됨' ? '' : majorVal 
-            })
-          });
-        } catch {}
-        try {
-          const res = await fetch(`${API_BASE}/users/me/career`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${auth.token}`
-            },
-            body: JSON.stringify({ career: careerVal === '선택 안됨' ? '' : careerVal })
-          });
-          if (res.ok) {
-            const updated = await res.json();
-            if (updated?.career) sessionStorage.setItem('suon_career', updated.career);
-          }
-        } catch {}
+        const profilePayload = {};
+        if (gradeVal && gradeVal !== '선택 안됨') profilePayload.grade = gradeVal;
+        if (majorVal && majorVal !== '선택 안됨') profilePayload.major = majorVal;
+        if (careerVal && careerVal !== '선택 안됨') profilePayload.career = careerVal;
+
+        if (Object.keys(profilePayload).length > 0) {
+          try {
+            const res = await fetch(`${API_BASE}/users/me/profile`, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${auth.token}`
+              },
+              body: JSON.stringify(profilePayload)
+            });
+            if (res.ok) {
+              const updated = await res.json();
+              if (updated?.grade) sessionStorage.setItem('suon_grade', updated.grade);
+              if (updated?.major) sessionStorage.setItem('suon_major', updated.major);
+              if (updated?.career) sessionStorage.setItem('suon_career', updated.career);
+            }
+          } catch {}
+        }
       }
 
       isEditingProfile = false;
