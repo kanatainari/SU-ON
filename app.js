@@ -369,47 +369,135 @@
    <select id="sort" aria-label="검색 결과 정렬">${options({newest:'등록일순',deadline:'마감일 빠른순'},sort)}</select>
    </div></div><div class="program-grid">${items.length?items.map(programCard).join(''):empty('조건에 맞는 프로그램이 없어요','검색이나 필터를 조정해 보세요.',true)}</div>`;
  }
- function keywordUI(){return `<div class="keyword-title"><span>관심 키워드로 찾아보세요</span><button class="text-button" data-action="clear-keywords">전체 삭제</button></div><div class="keywords">${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}</div>${selectedKeywords.length?`<div class="selected-keywords" aria-label="선택한 키워드">${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}</div>`:''}<div class="search-options"><label><input type="checkbox" id="or-mode" ${orMode?'checked':''}>선택한 키워드 중 하나 이상 포함 <small>${orMode?'OR 검색 · 하나라도 포함하면 표시':'AND 검색 · 기본값은 모든 키워드를 포함'}</small></label></div>`;} function home(){
-   const auth = getAuth();
-   const isLoggedIn = Boolean(auth.token);
-   const userName = auth.name || '사용자';
-   const homeTitle = isLoggedIn
-     ? `${esc(userName)}님, 오늘은 어떤 경험을 쌓아볼까요?`
-     : '환영합니다, 오늘은 어떤 경험을 쌓아볼까요?';
-   const bannerSub = isLoggedIn
-     ? `${esc(userName)}님의 다음 한 걸음, SU:ON이 함께할게요.`
-     : 'SU:ON과 함께 나만의 다음 한 걸음을 시작해 보세요.';
-   const reminderBanner = isLoggedIn ? (window.SuonMyPage?.renderDeadlineBanner?.(state, today) || '') : '';
-   return heading('MY NEXT STEP',homeTitle,'나에게 맞는 비교과 프로그램을 찾고, 새로운 가능성을 만나보세요.')+reminderBanner+`<div class="home-layout"><section class="content-column" aria-label="프로그램 탐색"><div class="welcome-banner"><div class="eyebrow">MAKE YOUR OWN POSSIBILITY</div><h2>오늘의 작은 도전이,<br>내일의 나를 만드니까.</h2><p>${bannerSub}</p><div class="banner-art" aria-hidden="true"><div class="orbit"></div><div class="orbit two"></div><span class="banner-star">✳</span><i class="banner-dot"></i></div></div><div class="panel search-panel"><form class="search-box" id="search-form">${icon('search')}<input id="program-search" type="search" value="${esc(query)}" placeholder="어떤 프로그램을 찾고 있나요?" aria-label="프로그램명 또는 키워드 검색"><button class="primary-button" type="submit">검색</button></form><div id="keyword-controls">${keywordUI()}</div></div><div id="program-results" aria-live="polite">${results()}</div></section><aside class="right-column" aria-label="일정 및 할 일">
-  <section class="panel mini-calendar" id="mini-calendar">${miniCalendar()}</section>
-  <section class="panel todo-panel" id="home-todos">${homeTodos()}</section>
-  <section class="panel" aria-label="관련 사이트 바로가기" style="padding:18px 20px;">
-    <div class="panel-title" style="margin-bottom:10px;">
-      <h2>관련 사이트 바로가기</h2>
+ 
+function keywordUI(){
+  return `<div class="keyword-title">
+    <span>관심 키워드로 찾아보세요</span>
+    <button class="text-button" data-action="clear-keywords">전체 삭제</button>
+  </div>
+  <div class="keywords">
+    ${D.keywords.map((k,i)=>`<button class="keyword ${selectedKeywords.includes(k)?'selected':''}" data-action="keyword" data-index="${i}" aria-pressed="${selectedKeywords.includes(k)}">${k}</button>`).join('')}
+  </div>
+  ${selectedKeywords.length?`
+    <div class="selected-keywords" aria-label="선택한 키워드">
+      ${selectedKeywords.map(k=>`<span class="selected-tag">${k}<button data-action="keyword" data-index="${D.keywords.indexOf(k)}" aria-label="${k} 삭제">×</button></span>`).join('')}
     </div>
-    <div style="display:grid;gap:8px;">
-      <a href="https://www.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
-        <span>수원대학교 홈페이지</span><span>↗</span>
-      </a>
-      <a href="https://portal.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
-        <span>수원대 통합정보시스템(포털)</span><span>↗</span>
-      </a>
-      <a href="https://canvas.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
-        <span>수원대 이러닝 (Canvas)</span><span>↗</span>
-      </a>
-      <a href="https://lib.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
-        <span>수원대학교 중앙도서관</span><span>↗</span>
-      </a>
+  `:''}
+  <div class="search-options">
+    <label>
+      <input type="checkbox" id="or-mode" ${orMode?'checked':''}>
+      선택한 키워드 중 하나라도 포함 시 표시
+    </label>
+  </div>`;
+}
+
+function home(){
+  const auth = getAuth();
+  const isLoggedIn = Boolean(auth.token);
+  const userName = auth.name || '사용자';
+
+  const homeTitle = isLoggedIn
+    ? `${esc(userName)}님, 오늘은 어떤 경험을 쌓아볼까요?`
+    : '환영합니다, 오늘은 어떤 경험을 쌓아볼까요?';
+
+  const bannerSub = isLoggedIn
+    ? `${esc(userName)}님의 다음 한 걸음, SU:ON이 함께할게요.`
+    : 'SU:ON과 함께 나만의 다음 한 걸음을 시작해 보세요.';
+
+  const reminderBanner = isLoggedIn
+    ? (window.SuonMyPage?.renderDeadlineBanner?.(state, today) || '')
+    : '';
+
+  return heading(
+    'MY NEXT STEP',
+    homeTitle,
+    '나에게 맞는 비교과 프로그램을 찾고, 새로운 가능성을 만나보세요.'
+  ) + reminderBanner + `
+    <div class="home-layout">
+      <section class="content-column" aria-label="프로그램 탐색">
+
+        <div class="welcome-banner">
+          <div class="eyebrow">MAKE YOUR OWN POSSIBILITY</div>
+          <h2>오늘의 작은 도전이,<br>내일의 나를 만드니까.</h2>
+          <p>${bannerSub}</p>
+          <div class="banner-art" aria-hidden="true">
+            <div class="orbit"></div>
+            <div class="orbit two"></div>
+            <span class="banner-star">✳</span>
+            <i class="banner-dot"></i>
+          </div>
+        </div>
+
+        <div class="panel search-panel">
+          <form class="search-box" id="search-form">
+            ${icon('search')}
+            <input
+              id="program-search"
+              type="search"
+              value="${esc(query)}"
+              placeholder="어떤 프로그램을 찾고 있나요?"
+              aria-label="프로그램명 또는 키워드 검색"
+            >
+            <button class="primary-button" type="submit">검색</button>
+          </form>
+          <div id="keyword-controls">${keywordUI()}</div>
+        </div>
+
+        <div id="program-results" aria-live="polite">
+          ${results()}
+        </div>
+      </section>
+
+      <aside class="right-column" aria-label="일정 및 할 일">
+
+        <section class="panel mini-calendar" id="mini-calendar">
+          ${miniCalendar()}
+        </section>
+
+        <section class="panel todo-panel" id="home-todos">
+          ${homeTodos()}
+        </section>
+
+        <section class="panel" aria-label="관련 사이트 바로가기" style="padding:18px 20px;">
+          <div class="panel-title" style="margin-bottom:10px;">
+            <h2>관련 사이트 바로가기</h2>
+          </div>
+
+          <div style="display:grid;gap:8px;">
+
+            <a href="https://www.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+              <span>수원대학교 홈페이지</span><span>↗</span>
+            </a>
+
+            <a href="https://portal.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+              <span>수원대 통합정보시스템(포털)</span><span>↗</span>
+            </a>
+
+            <a href="https://canvas.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+              <span>수원대 이러닝 (Canvas)</span><span>↗</span>
+            </a>
+
+            <a href="https://lib.suwon.ac.kr" target="_blank" rel="noopener noreferrer" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;padding:9px 12px;font-size:13px;color:#142d4e;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-weight:500;">
+              <span>수원대학교 중앙도서관</span><span>↗</span>
+            </a>
+
+          </div>
+        </section>
+
+        <section class="tip-panel">
+          <div class="eyebrow">A LITTLE REMINDER</div>
+          <strong>경험을 기록하면, 성장도 보여요 ✧</strong>
+          <p>참여한 프로그램의 메모와 파일을<br>비교과 로드맵에 차곡차곡 모아보세요.</p>
+          <button class="text-button" data-action="go-roadmap">
+            나의 로드맵 보러 가기 ↗
+          </button>
+        </section>
+
+      </aside>
     </div>
-  </section>
-  <section class="tip-panel">
-    <div class="eyebrow">A LITTLE REMINDER</div>
-    <strong>경험을 기록하면, 성장도 보여요 ✧</strong>
-    <p>참여한 프로그램의 메모와 파일을<br>비교과 로드맵에 차곡차곡 모아보세요.</p>
-    <button class="text-button" data-action="go-roadmap">나의 로드맵 보러 가기 ↗</button>
-  </section>
-</aside></div>`;
- }
+  `;
+}
+
 
  function signupPage(){
    const majors = window.SuonMyPage?.SUWON_MAJORS || ['컴퓨터공학과', '경영학과', '간호학과', '자유전공학부'];
