@@ -1,7 +1,7 @@
 argon2-cffi==25.1.0
 beautifulsoup4==4.15.0
 fastapi==0.165.0
-psycopg2-binary==2.9.13
+psycopg[binary]
 pydantic==2.14.4
 PyJWT==2.15.1
 python-dotenv==1.2.4

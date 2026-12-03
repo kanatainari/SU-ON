@@ -5,6 +5,7 @@ from dataclasses import asdict, fields
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import os
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -13,7 +14,7 @@ from dotenv import dotenv_values
 from sqlalchemy import MetaData, Table, create_engine, inspect, null, select, text, update
 from sqlalchemy.dialects import postgresql as pg
 from sqlalchemy.engine import make_url
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 
 from .config import CATEGORY_LABELS, DATE_FIELDS, JSON_FIELDS, LIST_FIELDS, REQUIRED_FIELDS, TIME_FIELDS, TIMESTAMP_FIELDS, URL_FIELDS
 from .catalog_sources import DSML_SITE
@@ -40,11 +41,13 @@ class StorageError(Exception):
     """A safe storage failure code."""
 
 
-def engine_from_env(path=ENV):
-    value = dotenv_values(path, interpolate=False).get("DATABASE_URL")
+def supabase_url(value):
     if not value:
         raise StorageError("DATABASE_URL_MISSING")
-    url = make_url(value)
+    try:
+        url = make_url(value)
+    except (ArgumentError, ValueError):
+        raise StorageError("UNEXPECTED_DATABASE_TARGET") from None
     if url.drivername == "postgres":
         url = url.set(drivername="postgresql")
     host = (url.host or "").lower()
@@ -52,7 +55,14 @@ def engine_from_env(path=ENV):
             or not host.endswith((".supabase.co", ".pooler.supabase.com"))
             or "host" in url.query or "hostaddr" in url.query or "service" in url.query):
         raise StorageError("UNEXPECTED_DATABASE_TARGET")
-    return create_engine(url, hide_parameters=True, pool_pre_ping=True,
+    return url
+
+
+def engine_from_env(path=ENV):
+    value = os.environ.get("DATABASE_URL")
+    if value is None:
+        value = dotenv_values(path, interpolate=False).get("DATABASE_URL")
+    return create_engine(supabase_url(value), hide_parameters=True, pool_pre_ping=True,
                          connect_args={"connect_timeout": 10})
 
 
@@ -206,6 +216,8 @@ def decide(raw, previous, others, *, legacy=False):
     retained = []
     applied = {}
     schedule = observation.get("schedule") or {}
+    has_application_evidence = any(item.get("source") and not item["source"].startswith("ocr:")
+                                   for item in (schedule.get("candidates") or {}).get("apply", []))
     info_conflicts = (observation.get("information") or {}).get("conflicts", {})
     protected = ((previous or {}).get("evidence") or {}).get("quality_audit", {})
     for field in COLUMNS:
@@ -277,11 +289,9 @@ def decide(raw, previous, others, *, legacy=False):
         if not legacy and recruitment_basis.get("source") == "notice_text" and incoming["recruitment_status"] in {"CLOSED", "CANCELLED"}:
             current["recruitment_status"] = incoming["recruitment_status"]
             current["evidence"].pop("recruitment_audit", None)
-        elif not legacy and any(item.get("source") and not item["source"].startswith("ocr:")
-                               for item in (schedule.get("candidates") or {}).get("apply", [])):
+        elif not legacy and has_application_evidence:
             if all(current[key] == incoming[key] and key not in conflicts for key in RECRUITMENT_BOUNDS):
                 current["evidence"].pop("recruitment_audit", None)
-            current["recruitment_status"], _ = current_recruitment(current, stamp)
     duplicate = duplicate_candidates(current, others)
     change = update_candidate(incoming, others)
     prior_storage = (previous or {}).get("evidence", {}).get("storage") or {}
@@ -300,6 +310,11 @@ def decide(raw, previous, others, *, legacy=False):
         "field_updates": {**prior_storage.get("field_updates", {}), **applied},
         "retained_without_observation": retained,
     }
+    if not legacy:
+        context = trusted_context(current)
+        had_program_start = previous and (trusted_context(previous) or {}).get("program_start")
+        if (context or {}).get("program_start") or had_program_start or (previous and has_application_evidence):
+            current["recruitment_status"], _ = current_recruitment(current, stamp, context=context)
     semantic = {key: value for key, value in current.items() if key not in {"id", "content_hash", *STATE, *TIMESTAMP_FIELDS}}
     semantic_evidence = {key: value for key, value in current["evidence"].items() if key not in DERIVED | {"storage"}}
     semantic_evidence["schedule"] = {key: value for key, value in (current["evidence"].get("schedule") or {}).items()
@@ -402,12 +417,16 @@ def reconcile_recruitment_states(engine, *, now=None, sites=None):
             statement = statement.where(table.c.site.in_(sites))
         rows = connection.execute(statement).mappings().all()
         for previous in rows:
-            if previous.get("site") == DSML_SITE or trusted_context(previous) is None:
+            if previous.get("site") == DSML_SITE:
                 continue
-            status, _ = current_recruitment(previous, now)
+            context = trusted_context(previous)
+            if context is None:
+                continue
+            status, _ = current_recruitment(previous, now, context=context)
             if status == previous["recruitment_status"]:
                 continue
-            guarded = ("notice_id", "recruitment_status", "updated_at", "last_crawled_at", *RECRUITMENT_BOUNDS)
+            guarded = ("notice_id", "recruitment_status", "updated_at", "last_crawled_at",
+                       *RECRUITMENT_BOUNDS, "program_start", "program_end")
             statement = update(table).where(
                 table.c.id == previous["id"],
                 *(table.c[key].is_not_distinct_from(previous[key]) for key in guarded),
