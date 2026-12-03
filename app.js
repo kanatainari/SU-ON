@@ -3,7 +3,7 @@
  'use strict';
  const D=window.SuonData, $=s=>document.querySelector(s), KEY='suon.prototype.v1';
  const { getAuth, CAREER_KEY } = window.SuonAuth;
- const API_BASE = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8000/api/v1' : '/api/v1';
+ const API_BASE = `${window.location.origin}/api/v1`;
  const clone=o=>JSON.parse(JSON.stringify(o));
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const pad=n=>String(n).padStart(2,'0');

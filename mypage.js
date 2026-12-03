@@ -4,7 +4,7 @@
   const PROFILE_KEY = window.SuonAuth?.PROFILE_KEY || 'suon.profile.meta';
   const REMINDER_KEY = window.SuonAuth?.REMINDER_KEY || 'suon.deadline.reminder';
   const CAREER_KEY = window.SuonAuth?.CAREER_KEY || 'suon.guest.career';
-  const API_BASE = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8000/api/v1' : '/api/v1';
+  const API_BASE = `${window.location.origin}/api/v1`;
 
   const SUWON_MAJORS = [
     // 컴퓨터 · AI데이터 · 정보보안 · 공학계열
