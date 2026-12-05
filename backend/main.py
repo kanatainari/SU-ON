@@ -59,10 +59,11 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(String(20), unique=True, index=True, nullable=False)
     password = Column(String(200), default="", nullable=False)
+    name = Column(String(50), default="", nullable=False)
     major = Column(String(50), default="", nullable=False)
     grade = Column(String(20), default="선택 안됨", nullable=False)
     career = Column(String(100), default="선택 안됨", nullable=False)
-    keywords = Column(Text, default="[]", nullable=False)  # JSON 배열 문자열로 저장
+    keywords = Column(Text, default="[]", nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 
@@ -134,6 +135,8 @@ cols = [col["name"] for col in inspector.get_columns("users")]
 with engine.begin() as conn:
     if "password" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN password VARCHAR(200) NOT NULL DEFAULT ''")
+    if "name" not in cols:
+        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN name VARCHAR(50) NOT NULL DEFAULT ''")
     if "major" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN major VARCHAR(50) NOT NULL DEFAULT ''")
     if "grade" not in cols:
@@ -163,6 +166,7 @@ class LoginRequest(BaseModel):
 class RegisterRequest(BaseModel):
     student_id: str = Field(..., min_length=4, max_length=20, examples=["202312345"])
     password: str = Field(min_length=1, max_length=200)
+    name: Optional[str] = None
     major: Optional[str] = None
     grade: Optional[str] = None
     career: Optional[str] = None
@@ -172,6 +176,7 @@ class RegisterRequest(BaseModel):
 class UserResponse(BaseModel):
     id: int
     student_id: str
+    name: str
     major: str
     grade: str
     career: str
@@ -189,6 +194,7 @@ class CareerUpdateRequest(BaseModel):
 
 
 class ProfileUpdateRequest(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=50, examples=["김수온"])
     major: Optional[str] = Field(None, min_length=1, max_length=50, examples=["컴퓨터공학과"])
     grade: Optional[str] = Field(None, min_length=1, max_length=20, examples=["3학년"])
     career: Optional[str] = Field(None, min_length=1, max_length=100, examples=["백엔드 개발자"])
@@ -322,7 +328,8 @@ def serialize_user(user: User) -> UserResponse:
     return UserResponse(
         id=user.id,
         student_id=user.student_id,
-        major={"cs": "컴퓨터공학과", "컴퓨터공학과": ""}.get(user.major, user.major),
+        name=user.name or "",
+        major="컴퓨터공학과" if user.major == "cs" else (user.major or ""),
         grade=user.grade or "선택 안됨",
         career=user.career or "선택 안됨",
         keywords=kw_list,
@@ -364,11 +371,8 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
     if existing:
         raise HTTPException(status_code=409, detail="이미 가입된 학번입니다. 로그인을 이용해 주세요.")
 
-    major_val = ""
-    if req.major and req.major.strip():
-        m = req.major.strip()
-        major_val = "cs" if m == "컴퓨터공학과" else m
-
+    name_val = req.name.strip() if (req.name and req.name.strip()) else ""
+    major_val = req.major.strip() if (req.major and req.major.strip()) else ""
     grade_val = req.grade.strip() if (req.grade and req.grade.strip()) else "선택 안됨"
     career_val = req.career.strip() if (req.career and req.career.strip()) else "선택 안됨"
 
@@ -382,6 +386,7 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
     user = User(
         student_id=student_id,
         password=hash_password(req.password),
+        name=name_val,
         major=major_val,
         grade=grade_val,
         career=career_val,
@@ -454,12 +459,17 @@ def update_my_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if req.name is not None:
+        name = req.name.strip()
+        if not name:
+            raise HTTPException(status_code=400, detail="이름을 입력해 주세요.")
+        current_user.name = name
+
     if req.major is not None:
         major = req.major.strip()
         if not major:
             raise HTTPException(status_code=400, detail="학과를 입력해 주세요.")
-        # The old default and an explicit Computer Science selection need distinct stored values.
-        current_user.major = "cs" if major == "컴퓨터공학과" else major
+        current_user.major = major
 
     if req.grade is not None:
         grade = req.grade.strip()
