@@ -579,6 +579,7 @@ function home(){
            <label class="form-label" for="signup-career">목표 진로</label>
            <input class="form-input" id="signup-career" name="career" maxlength="100" placeholder="예: 프론트엔드 개발자 (나중에 마이페이지에서도 설정 가능)">
          </div>
+         <p id="signup-error" role="alert" hidden style="margin:0;padding:10px 12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;font-size:13px;font-weight:600;color:#dc2626;"></p>
 
          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex-wrap:wrap;">
           <button type="button" class="secondary-button" data-action="go-home">홈으로 돌아가기</button>
@@ -1231,6 +1232,8 @@ document.addEventListener('click', e => {
    }
    else if(form.id==='signup-form'){
      e.preventDefault();
+     const errorEl = $('#signup-error');
+     if (errorEl) { errorEl.hidden = true; errorEl.textContent = ''; }
      if (getAuth().token) {
        toast('이미 가입된 회원입니다.');
        location.hash = '#home';
@@ -1305,7 +1308,9 @@ document.addEventListener('click', e => {
        await loadRemoteUserData();
        toast(`${finalName}님, 회원가입이 완료되었습니다!`);
      } catch (err) {
-       toast(err.message || '회원가입 처리 중 오류가 발생했습니다.');
+       const msg = err.message || '회원가입 처리 중 오류가 발생했습니다.';
+       if (errorEl) { errorEl.textContent = msg; errorEl.hidden = false; }
+       toast(msg);
      } finally {
        if (submitBtn) submitBtn.disabled = false;
      }
@@ -1360,7 +1365,7 @@ document.addEventListener('click', e => {
    }
  });
 
- document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;resetProgramPage();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');else if(e.target.id==='login-student-id'||e.target.id==='login-password'){const err=$('#login-error');if(err){err.hidden=true;err.textContent='';}}});
+ document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;resetProgramPage();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');else if(e.target.id==='login-student-id'||e.target.id==='login-password'){const err=$('#login-error');if(err){err.hidden=true;err.textContent='';}}else if(e.target.closest('#signup-form')){const err=$('#signup-error');if(err){err.hidden=true;err.textContent='';}}});
  document.addEventListener('change',async e=>{const el=e.target;if(el.id==='or-mode'){orMode=el.checked;$('#keyword-controls').innerHTML=keywordUI();resetProgramPage();}
    else if(el.id==='recruit-filter'){stateFilter=el.value;resetProgramPage();}
    else if(el.id==='sort'){sort=el.value;resetProgramPage();}
