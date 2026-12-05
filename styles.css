@@ -89,3 +89,4 @@
   .welcome-banner{padding:20px 18px;min-height:136px}
   .banner-art{right:10px;top:24px;width:88px;height:88px;opacity:.75;transform:none}
 }
+dialog[open] #toast{left:50%;bottom:24px;z-index:9999;filter:none;backdrop-filter:none}
