@@ -1,24 +1,34 @@
-from dafrom datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 import json
 import os
+import shutil
 import uuid
 import jwt
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.requests import Request
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
+from backend.programs_api import catalog_router
+from backend.security import check_password, hash_password, jwt_signing_key
 
 # 1. 기본 설정
 BASE_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BASE_DIR.parent
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = "suon-secret-key-change-in-production"
+SECRET_KEY = jwt_signing_key(os.getenv("SUON_JWT_SECRET"))
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 24
 
@@ -147,7 +157,16 @@ with engine.begin() as conn:
 # 3. 요청/응답 스키마
 class LoginRequest(BaseModel):
     student_id: str = Field(..., min_length=4, max_length=20, examples=["202312345"])
-    password: Optional[str] = Field(None, max_length=200, examples=["1234"])
+    password: str = Field(min_length=1, max_length=200)
+
+
+class RegisterRequest(BaseModel):
+    student_id: str = Field(..., min_length=4, max_length=20, examples=["202312345"])
+    password: str = Field(min_length=1, max_length=200)
+    major: Optional[str] = None
+    grade: Optional[str] = None
+    career: Optional[str] = None
+    keywords: Optional[list[str]] = None
 
 
 class UserResponse(BaseModel):
@@ -237,6 +256,16 @@ class GuideMediaResponse(BaseModel):
 
 # 4. FastAPI 앱 및 CORS / 정적 파일 설정
 app = FastAPI(title="SU:ON Backend API", version="1.2.0")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    root = request.scope.get("root_path", "")
+    if request.url.path in (f"{root}/api/v1/auth/login", f"{root}/api/v1/auth/register"):
+        return JSONResponse(status_code=422, content={"detail": "학번과 비밀번호 입력을 확인해 주세요."})
+    return await request_validation_exception_handler(request, error)
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -255,6 +284,9 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+app.include_router(catalog_router(get_db))
 
 
 def create_access_token(user_id: int, student_id: str) -> str:
@@ -316,19 +348,12 @@ def serialize_file(f: RecordFile) -> RecordFileResponse:
         programId=f.program_id,
         name=f.original_name,
         size=f.size,
-        url=f"http://localhost:8000/uploads/{f.stored_path}",
+        url=f"{PUBLIC_BASE_URL}/uploads/{f.stored_path}",
     )
 
 
 # 5. API 엔드포인트
-@app.get("/")
-def root():
-    return {"status": "ok", "message": "SU:ON 백엔드 서버가 정상 실행 중입니다. /docs 에서 API를 테스트하세요."}
-
-
 # --- 인증 & 마이페이지 프로필 (학과, 학년, 관심 진로, 키워드) ---
-<<<<<<< Updated upstream
-=======
 @app.post("/api/v1/auth/register", response_model=LoginResponse, status_code=status.HTTP_201_CREATED)
 def register(req: RegisterRequest, db: Session = Depends(get_db)):
     student_id = req.student_id.strip()
@@ -374,7 +399,6 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)):
     return LoginResponse(access_token=token, user=serialize_user(user))
 
 
->>>>>>> Stashed changes
 @app.post("/api/v1/auth/login", response_model=LoginResponse)
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     student_id = req.student_id.strip()
@@ -383,15 +407,6 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 
     user = db.query(User).filter(User.student_id == student_id).first()
     if not user:
-<<<<<<< Updated upstream
-        user = User(student_id=student_id, password=req.password or "")
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    elif req.password is not None:
-        if not user.password:
-            user.password = req.password
-=======
         raise HTTPException(status_code=401, detail="비밀번호를 다시 입력해주세요.")
 
     stored_password = user.password
@@ -407,10 +422,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
             if not check_password(user.password, req.password)[0]:
                 raise HTTPException(status_code=401, detail="비밀번호를 다시 입력해주세요.")
         else:
->>>>>>> Stashed changes
             db.commit()
-        elif user.password != req.password:
-            raise HTTPException(status_code=401, detail="비밀번호가 일치하지 않습니다.")
 
     token = create_access_token(user.id, user.student_id)
     return LoginResponse(access_token=token, user=serialize_user(user))
@@ -419,6 +431,21 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 @app.get("/api/v1/users/me", response_model=UserResponse)
 def read_me(current_user: User = Depends(get_current_user)):
     return serialize_user(current_user)
+
+
+@app.delete("/api/v1/users/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    user_folder = UPLOAD_DIR / str(current_user.id)
+    if user_folder.exists() and user_folder.is_dir():
+        shutil.rmtree(user_folder, ignore_errors=True)
+
+    db.query(RecordFile).filter(RecordFile.user_id == current_user.id).delete(synchronize_session=False)
+    db.query(ProgramRecord).filter(ProgramRecord.user_id == current_user.id).delete(synchronize_session=False)
+    db.query(Todo).filter(Todo.user_id == current_user.id).delete(synchronize_session=False)
+    db.query(UserProgramState).filter(UserProgramState.user_id == current_user.id).delete(synchronize_session=False)
+    db.delete(current_user)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.patch("/api/v1/users/me/profile", response_model=UserResponse)
@@ -607,7 +634,7 @@ def get_program_record(
 ):
     rec = (
         db.query(ProgramRecord)
-        .filter(RecordFile.user_id == current_user.id, ProgramRecord.program_id == program_id)
+        .filter(ProgramRecord.user_id == current_user.id, ProgramRecord.program_id == program_id)
         .first()
     )
     files = (
@@ -759,9 +786,9 @@ def list_guides(q: Optional[str] = Query(None), db: Session = Depends(get_db)):
     for row in db.query(MajorGuide).filter(MajorGuide.guide_id.in_(PUBLISHED_GUIDES)):
         entry = guides_map[row.guide_id]
         if row.cover_path:
-            entry.image = f"http://localhost:8000/uploads/{row.cover_path}"
+            entry.image = f"{PUBLIC_BASE_URL}/uploads/{row.cover_path}"
         if row.detail_path:
-            entry.detailImage = f"http://localhost:8000/uploads/{row.detail_path}"
+            entry.detailImage = f"{PUBLIC_BASE_URL}/uploads/{row.detail_path}"
 
     for file_path in sorted(GUIDE_UPLOAD_DIR.iterdir()):
         if not file_path.is_file() or file_path.suffix.lower() not in ALLOWED_GUIDE_EXTS:
@@ -771,12 +798,16 @@ def list_guides(q: Optional[str] = Query(None), db: Session = Depends(get_db)):
         if entry is None:
             continue
         if kind == "cover":
-            entry.image = f"http://localhost:8000/uploads/guides/{file_path.name}"
+            entry.image = f"{PUBLIC_BASE_URL}/uploads/guides/{file_path.name}"
         elif kind == "detail":
-            entry.detailImage = f"http://localhost:8000/uploads/guides/{file_path.name}"
+            entry.detailImage = f"{PUBLIC_BASE_URL}/uploads/guides/{file_path.name}"
 
     results = list(guides_map.values())
     if q and q.strip():
         kw = q.strip().lower()
         results = [r for r in results if kw in r.id.lower() or kw in r.name.lower() or kw in r.en.lower()]
     return results
+
+
+# --- 프론트엔드 정적 웹사이트 서빙 (가장 하단에 위치) ---
+app.mount("/", StaticFiles(directory=str(ROOT_DIR), html=True), name="frontend")

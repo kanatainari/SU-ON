@@ -1,142 +1,63 @@
-/* 크롤링된 실제 수원대 데이터를 SU:ON 규격으로 변환하여 공급합니다. */
 window.SuonData = (() => {
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const formatDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const addDays = (dateStr, days) => {
-    const base = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (isNaN(base.getTime())) return formatDate(now);
-    base.setDate(base.getDate() + days);
-    return formatDate(base);
+  function todayInSeoul() {
+    const parts = new Intl.DateTimeFormat('en', {timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'})
+      .formatToParts(new Date());
+    return ['year','month','day'].map(key => parts.find(part => part.type === key).value).join('-');
+  }
+  const today = todayInSeoul();
+  const categories = {
+    COMPETITION:'공모전 및 경진대회', HACKATHON:'해커톤', TRAINING:'국내외 연수',
+    GLOBAL_EXCHANGE:'교환학생 및 해외 탐방', CAREER_EDUCATION:'직무교육 및 실무교육',
+    CERTIFICATION:'자격증 취득 프로그램', INTERNSHIP:'인턴십 및 현장실습', MENTORING:'멘토링',
+    STUDENT_ACTIVITY:'학생 동아리 및 서포터즈', VOLUNTEERING:'봉사활동', STARTUP:'창업 지원 프로그램',
+    SEMINAR:'취업 특강 및 세미나', SCHOLARSHIP:'장학금 및 활동비 지원'
   };
-  const date = (offset, day) => formatDate(new Date(now.getFullYear(), now.getMonth() + offset, day));
-  const today = formatDate(now);
-
-  const hashId = (str) => {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-      hash = ((hash << 5) - hash) + str.charCodeAt(i);
-      hash |= 0;
-    }
-    return Math.abs(hash) + 1000;
+  const safeURL = value => {
+    try { const url = new URL(value); return ['http:','https:'].includes(url.protocol) && !url.username && !url.password ? url.href : ''; }
+    catch { return ''; }
   };
-
-  const inferTags = (title) => {
-    const t = title.toLowerCase();
-    const tags = [];
-    if (/ai|인공지능|데이터|소프트웨어|sw|코딩|파이썬|해커톤|it|반도체|공정/.test(t)) tags.push('AI·데이터', 'IT·개발');
-    if (/취업|채용|면접|특강|공기업|ncs|진로|멘토|인사담당자|직무/.test(t)) tags.push('취업·진로');
-    if (/창업|스타트업|기업분석|경진대회|공모전/.test(t)) tags.push('창의·융합', '창업');
-    if (/글로벌|영어|해외|국제/.test(t)) tags.push('글로벌');
-    if (/봉사|사회공헌/.test(t)) tags.push('봉사');
-    if (/탐방|간담회|학술제|세미나/.test(t)) tags.push('소통·협업');
-    if (tags.length === 0) tags.push('자기계발');
-    return [...new Set(tags)];
-  };
-
-  const rawList = [
-    ...(window.NOTICES_CAREER || []),
-    ...(window.NOTICES_DSML || []),
-    ...(window.NOTICES_SUWON || [])
-  ];
-
-  const colors = ['mint', 'peach', 'lavender', 'blue', 'sand', 'pink'];
-  const marks = ['✳', '↗', '✦', '{ }', '▤', '♡', '◎', '⌘', '⚑'];
-
-  const mappedPrograms = rawList.map((item, idx) => {
-    const id = hashId(item.notice_id || `${item.site}_${idx}`);
-    const createdDate = item.created_at || today;
-
-    const hasApplyPeriod = Boolean(item.apply_start || item.apply_end);
-    const hasExactDeadline = Boolean(item.apply_end);
-    const hasExactProgramPeriod = Boolean(item.program_start || item.program_end);
-
-    const recruitStart = item.apply_start || '';
-    const deadline = item.apply_end || (item.program_end || item.program_start || (item.status === '마감' ? addDays(createdDate, -1) : addDays(createdDate, 30)));
-
-    const start = item.program_start || recruitStart || createdDate;
-    const end = item.program_end && item.program_end >= start ? item.program_end : start;
-
-    // 마감 여부 판단: 1학기 공지(8월 이후 기준), 제목·본문 내 마감 문구, 명시적 '마감' 상태, 또는 접수/행사 종료일이 오늘 이전일 때
-    const closedPattern = /(?:모집|접수|신청|행사|프로그램)\s*(?:마감|종료)|마감\s*되었습니다|\(\s*마감\s*\)/;
-    const isPastSemester = item.title.includes('1학기') && (now.getMonth() + 1) >= 8;
-    const effectiveEndDate = item.apply_end || (hasExactProgramPeriod ? end : '');
-    const isClosed =
-      isPastSemester ||
-      closedPattern.test(item.title) ||
-      closedPattern.test(item.summary || '') ||
-      (item.status && item.status.includes('마감')) ||
-      (Boolean(effectiveEndDate) && effectiveEndDate < today);
-
-    const needsCheck = !isClosed && item.status === '확인필요' && !hasExactDeadline && !hasExactProgramPeriod;
-
-    const orgName = item.department ? `${item.site} · ${item.department}` : item.site;
-    const metaParts = [];
-    if (item.target) metaParts.push(`모집대상: ${item.target}`);
-    if (item.status) metaParts.push(`진행상태: ${isClosed ? '마감' : (needsCheck ? '공지 확인' : item.status)}`);
-
-    const bodyText = item.summary && item.summary.trim()
-      ? item.summary.trim()
-      : `${item.site}에서 주관하는 비교과 및 공지 프로그램입니다. 자세한 세부 커리큘럼 및 일정은 아래 원본 공지 페이지를 확인해 주세요.`;
-
-    const description = metaParts.length > 0
-      ? `[${metaParts.join(' | ')}]\n\n${bodyText}`
-      : bodyText;
-
-    const safeLink = item.link || '';
-    const isBoardList = Boolean(safeLink) && !safeLink.includes('act=view') && (item.site === 'DSML 학과공지' || item.site === '수원대 통합공지');
-
+  const openStatuses = ['OPEN','FIRST_COME','ALWAYS_OPEN'];
+  function mapProgram(item, orderIndex) {
+    const tags = [...new Set([item.category, ...(item.categories || [])])].map(code => categories[code]).filter(Boolean);
     return {
-      id,
-      title: item.title,
-      org: orgName,
-      description,
-      metaInfo: metaParts.join(' · '),
-      tags: inferTags(item.title),
-      start,
-      end,
-      deadline,
-      recruitStart,
-      hasApplyPeriod,
-      hasExactDeadline,
-      hasExactProgramPeriod,
-      isClosed,
-      needsCheck,
-      views: 150 + (id % 850),
-      created: createdDate,
-      orderIndex: idx,
-      color: colors[idx % colors.length],
-      mark: marks[idx % marks.length],
-      location: item.location || (item.site === '취창업지원처' ? '취창업지원처 홈페이지' : '학과/대학 홈페이지 확인'),
-      capacity: item.capacity || '제한 없음',
-      link: safeLink,
-      posterUrl: item.poster_url || '',
-      isBoardList
+      id:item.id, title:item.title, site:item.site, org:[item.organizer || item.site,item.department].filter(Boolean).join(' · '),
+      description:item.summary || '', target:item.target || '', searchText:item.search_text || '', tags,
+      start:item.program_start || '', end:item.program_end || '', recruitStart:item.apply_start || '',
+      deadline:item.apply_end || '', created:item.created_date || '', orderIndex,
+      hasExactDeadline:Boolean(item.apply_end),
+      hasExactProgramPeriod:Boolean(item.program_start && item.program_end && item.program_start <= item.program_end),
+      isClosed:['CLOSED','CANCELLED'].includes(item.recruitment_status),
+      isOpen:openStatuses.includes(item.recruitment_status),
+      recruitmentStatus:item.recruitment_status, recruitmentDisplay:item.recruitment_display,
+      recruitmentRefreshAt:item.recruitment_refresh_at,
+      recruitmentPeriodConflict:item.recruitment_period_conflict===true,
+      activityStatus:item.activity_status, noticeKind:item.notice_kind, verificationStatus:item.verification_status,
+      explorable:item.explorable!==false,
+      color:['mint','peach','lavender','blue','sand','pink'][orderIndex % 6], mark:'✧',
+      location:item.location || '', capacity:item.capacity || '',
+      link:safeURL(item.link), posterUrl:safeURL(item.poster_url), applicationUrl:safeURL(item.application_url)
     };
-  });
-
-  const p = (id, title, org, description, tags, start, end, deadline, views, created, color, mark) => ({
-    id, title, org, description, metaInfo: '', tags, start, end, deadline,
-    recruitStart: date(-1, 1), hasApplyPeriod: true, hasExactDeadline: true, hasExactProgramPeriod: true,
-    isClosed: deadline < today, needsCheck: false, views, created, orderIndex: id, color, mark,
-    location: ['학생회관 302호', '온라인 Zoom', '미래관 실습실'][id % 3],
-    capacity: 20 + id * 5,
-    link: '',
-    posterUrl: '',
-    isBoardList: false
-  });
-
-  const fallbackPrograms = [
-    p(1, '생성형 AI로 만드는 나만의 서비스', '미래교육혁신원', '아이디어부터 프로토타입까지, 생성형 AI를 활용해 나만의 서비스를 완성해 보세요.', ['AI·데이터', 'IT·개발', '창의·융합'], date(0, 12), date(0, 14), date(0, 10), 1248, date(-1, 24), 'mint', '✳')
-  ];
-
-  const finalPrograms = mappedPrograms.length > 0 ? mappedPrograms : fallbackPrograms;
-
+  }
+  async function fetchPrograms(apiBase, fetcher = fetch) {
+    const found = new Map();
+    for (let page = 1; page <= 10000; page++) {
+      const response = await fetcher(`${apiBase}/programs?page=${page}&page_size=100`, {cache:'no-store'});
+      if (!response.ok) throw new Error('Program catalog unavailable');
+      const data = await response.json();
+      if (!Array.isArray(data.items) || !Number.isInteger(data.total) || data.total < 0) throw new Error('Invalid program catalog');
+      for (const item of data.items) {
+        if (!Number.isInteger(item.id) || item.id <= 0) throw new Error('Invalid program ID');
+        found.set(item.id, mapProgram(item, found.size));
+      }
+      if (data.items.length < 100 || page * 100 >= data.total) return [...found.values()];
+    }
+    throw new Error('Program catalog pagination limit');
+  }
   return {
     today,
     user: { name: '김수온', grade: 3, major: '컴퓨터공학과', career: '프론트엔드 개발자' },
-    programs: finalPrograms,
-    keywords: ['IT·개발', 'AI·데이터', '취업·진로', '창의·융합', '자기계발', '소통·협업', '창업', '글로벌', '봉사'],
+    programs: [], fetchPrograms, mapProgram, todayInSeoul,
+    keywords: Object.values(categories),
     unpublishedMajors: [
       { name: '간호학과', collegeId: 'life-care', aliases: ['간호학'] },
       { name: '체육학', collegeId: 'life-care', aliases: ['체육학전공', '체육 전공'] },
@@ -181,15 +102,12 @@ window.SuonData = (() => {
     ],
     initialState: {
       version: 1,
-      liked: finalPrograms.filter(x => !x.isClosed).slice(0, 2).map((item) => item.id),
+      liked: [],
       applied: [],
       stars: [],
       completed: [],
       notes: {},
-      todos: [
-        { id: 't1', date: today, text: '관심 프로그램 모집 일정 확인하기', done: false },
-        { id: 't2', date: today, text: '포트폴리오에 프로젝트 정리하기', done: false }
-      ]
+      todos: []
     }
   };
 })();

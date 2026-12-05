@@ -1,0 +1,12 @@
+argon2-cffi==25.1.0
+beautifulsoup4==4.15.0
+fastapi==0.165.0
+psycopg[binary]
+pydantic==2.14.4
+PyJWT==2.15.1
+python-dotenv==1.2.4
+python-multipart==0.0.34
+requests==2.34.2
+SQLAlchemy==2.1.9
+tzdata==2026.6
+uvicorn==0.54.0
