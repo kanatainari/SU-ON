@@ -248,7 +248,20 @@
  }
 
  function save(){try{localStorage.setItem(KEY,JSON.stringify(state));storageOK=true;}catch{storageOK=false;toast('브라우저 저장이 제한되어 이번 실행 중에만 유지됩니다.');}}
- function toast(message){$('#toast').textContent=message;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),3600);}
+ function toast(message){
+   const el = $('#toast');
+   if (!el) return;
+   const openDialog = document.querySelector('dialog[open]');
+   const host = openDialog || document.body;
+   if (el.parentElement !== host) host.appendChild(el);
+   el.textContent = message;
+   el.classList.add('visible');
+   clearTimeout(toastTimer);
+   toastTimer = setTimeout(() => {
+     el.classList.remove('visible');
+     if (el.parentElement !== document.body) document.body.appendChild(el);
+   }, 3600);
+ }
  async function copyText(text){
    try {
      if(navigator.clipboard && window.isSecureContext) {
@@ -986,7 +999,7 @@ function home(){
        <input class="form-input" id="login-student-id" name="student_id" inputmode="numeric" pattern="[0-9]+" maxlength="15" required value="${esc(auth.studentId)}" placeholder="예: 202612345">
        <label class="form-label" for="login-password">비밀번호</label>
        <input class="form-input" type="password" id="login-password" name="password" required placeholder="비밀번호를 입력해 주세요">
-       
+       <p id="login-error" role="alert" hidden style="margin:8px 0 0;font-size:12px;font-weight:600;color:#dc2626;"></p>
        <div class="modal-actions">
       ${auth.token
         ? '<button type="button" class="secondary-button" data-action="major-settings">학과 설정</button><button type="button" class="secondary-button" data-action="logout">로그아웃</button>'
@@ -1301,6 +1314,8 @@ document.addEventListener('click', e => {
      e.preventDefault();
      const studentId = $('#login-student-id').value.trim();
      const password = $('#login-password').value;
+     const errorEl = $('#login-error');
+     if (errorEl) { errorEl.hidden = true; errorEl.textContent = ''; }
 
      const submitBtn = form.querySelector('[type="submit"]');
      if (submitBtn) submitBtn.disabled = true;
@@ -1309,14 +1324,13 @@ document.addEventListener('click', e => {
        const res = await fetch(`${API_BASE}/auth/login`, {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
-
          body: JSON.stringify({
            student_id: studentId,
            password
          })
        });
        const data = await res.json();
-       if (!res.ok) throw new Error(data.detail || '로그인에 실패했습니다.');
+       if (!res.ok) throw new Error(data.detail || '비밀번호를 다시 입력해주세요.');
 
        const savedMeta = window.SuonAuth?.getProfileMeta?.() || {};
        const grade = data.user?.grade || savedMeta.grade || '선택 안됨';
@@ -1337,14 +1351,16 @@ document.addEventListener('click', e => {
        closeModal(true);
        toast(`${finalName}님 환영합니다!`);
      } catch (err) {
-       toast(err.message || '로그인에 실패했습니다. 학번과 비밀번호를 확인해 주세요.');
+       const msg = err.message || '비밀번호를 다시 입력해주세요.';
+       if (errorEl) { errorEl.textContent = msg; errorEl.hidden = false; }
+       toast(msg);
      } finally {
        if (submitBtn) submitBtn.disabled = false;
      }
    }
  });
 
- document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;resetProgramPage();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');});
+ document.addEventListener('input',e=>{if(e.target.id==='program-search'){query=e.target.value;resetProgramPage();}else if(e.target.id==='major-search'){const select=$('#major-choice');select.innerHTML=majorSelectOptions($('#major-college').value,e.target.value,select.value);}else if(e.target.id==='guide-search'){guideQuery=e.target.value;$('#guide-results').innerHTML=guideCards();}else if(e.target.id==='record-note'){recordDirty=true;$('#note-indicator').textContent='아직 저장하지 않은 변경 내용';}else if(e.target.id==='todo-text')e.target.setCustomValidity('');else if(e.target.id==='login-student-id'||e.target.id==='login-password'){const err=$('#login-error');if(err){err.hidden=true;err.textContent='';}}});
  document.addEventListener('change',async e=>{const el=e.target;if(el.id==='or-mode'){orMode=el.checked;$('#keyword-controls').innerHTML=keywordUI();resetProgramPage();}
    else if(el.id==='recruit-filter'){stateFilter=el.value;resetProgramPage();}
    else if(el.id==='sort'){sort=el.value;resetProgramPage();}
