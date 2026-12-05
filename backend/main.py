@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from dafrom datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 import json
@@ -50,8 +50,8 @@ class User(Base):
     student_id = Column(String(20), unique=True, index=True, nullable=False)
     password = Column(String(200), default="", nullable=False)
     major = Column(String(50), default="", nullable=False)
-    grade = Column(String(20), default="3학년", nullable=False)
-    career = Column(String(100), default="프론트엔드 개발자", nullable=False)
+    grade = Column(String(20), default="선택 안됨", nullable=False)
+    career = Column(String(100), default="선택 안됨", nullable=False)
     keywords = Column(Text, default="[]", nullable=False)  # JSON 배열 문자열로 저장
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
@@ -127,9 +127,19 @@ with engine.begin() as conn:
     if "major" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN major VARCHAR(50) NOT NULL DEFAULT ''")
     if "grade" not in cols:
-        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN grade VARCHAR(20) NOT NULL DEFAULT '3학년'")
+        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN grade VARCHAR(20) NOT NULL DEFAULT '선택 안됨'")
+    else:
+        try:
+            conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN grade SET DEFAULT '선택 안됨'")
+        except Exception:
+            pass
     if "career" not in cols:
-        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN career VARCHAR(100) NOT NULL DEFAULT '프론트엔드 개발자'")
+        conn.exec_driver_sql("ALTER TABLE users ADD COLUMN career VARCHAR(100) NOT NULL DEFAULT '선택 안됨'")
+    else:
+        try:
+            conn.exec_driver_sql("ALTER TABLE users ALTER COLUMN career SET DEFAULT '선택 안됨'")
+        except Exception:
+            pass
     if "keywords" not in cols:
         conn.exec_driver_sql("ALTER TABLE users ADD COLUMN keywords TEXT NOT NULL DEFAULT '[]'")
 
@@ -281,8 +291,8 @@ def serialize_user(user: User) -> UserResponse:
         id=user.id,
         student_id=user.student_id,
         major={"cs": "컴퓨터공학과", "컴퓨터공학과": ""}.get(user.major, user.major),
-        grade=user.grade,
-        career=user.career,
+        grade=user.grade or "선택 안됨",
+        career=user.career or "선택 안됨",
         keywords=kw_list,
     )
 
@@ -317,6 +327,54 @@ def root():
 
 
 # --- 인증 & 마이페이지 프로필 (학과, 학년, 관심 진로, 키워드) ---
+<<<<<<< Updated upstream
+=======
+@app.post("/api/v1/auth/register", response_model=LoginResponse, status_code=status.HTTP_201_CREATED)
+def register(req: RegisterRequest, db: Session = Depends(get_db)):
+    student_id = req.student_id.strip()
+    if not student_id.isdigit():
+        raise HTTPException(status_code=400, detail="학번은 숫자만 입력해 주세요.")
+
+    existing = db.query(User).filter(User.student_id == student_id).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="이미 가입된 학번입니다. 로그인을 이용해 주세요.")
+
+    major_val = ""
+    if req.major and req.major.strip():
+        m = req.major.strip()
+        major_val = "cs" if m == "컴퓨터공학과" else m
+
+    grade_val = req.grade.strip() if (req.grade and req.grade.strip()) else "선택 안됨"
+    career_val = req.career.strip() if (req.career and req.career.strip()) else "선택 안됨"
+
+    cleaned_kw = []
+    if req.keywords:
+        for kw in req.keywords:
+            item = str(kw).strip()
+            if item and item not in cleaned_kw:
+                cleaned_kw.append(item)
+
+    user = User(
+        student_id=student_id,
+        password=hash_password(req.password),
+        major=major_val,
+        grade=grade_val,
+        career=career_val,
+        keywords=json.dumps(cleaned_kw, ensure_ascii=False),
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="이미 가입된 학번입니다. 로그인을 이용해 주세요.")
+    db.refresh(user)
+
+    token = create_access_token(user.id, user.student_id)
+    return LoginResponse(access_token=token, user=serialize_user(user))
+
+
+>>>>>>> Stashed changes
 @app.post("/api/v1/auth/login", response_model=LoginResponse)
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     student_id = req.student_id.strip()
@@ -325,6 +383,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 
     user = db.query(User).filter(User.student_id == student_id).first()
     if not user:
+<<<<<<< Updated upstream
         user = User(student_id=student_id, password=req.password or "")
         db.add(user)
         db.commit()
@@ -332,6 +391,23 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     elif req.password is not None:
         if not user.password:
             user.password = req.password
+=======
+        raise HTTPException(status_code=401, detail="비밀번호를 다시 입력해주세요.")
+
+    stored_password = user.password
+    valid, upgrade = check_password(stored_password, req.password)
+    if not valid:
+        raise HTTPException(status_code=401, detail="비밀번호를 다시 입력해주세요.")
+    if upgrade:
+        changed = db.execute(update(User).where(User.id == user.id, User.password == stored_password)
+                             .values(password=hash_password(req.password))).rowcount
+        if not changed:
+            db.rollback()
+            db.refresh(user)
+            if not check_password(user.password, req.password)[0]:
+                raise HTTPException(status_code=401, detail="비밀번호를 다시 입력해주세요.")
+        else:
+>>>>>>> Stashed changes
             db.commit()
         elif user.password != req.password:
             raise HTTPException(status_code=401, detail="비밀번호가 일치하지 않습니다.")
@@ -531,7 +607,7 @@ def get_program_record(
 ):
     rec = (
         db.query(ProgramRecord)
-        .filter(ProgramRecord.user_id == current_user.id, ProgramRecord.program_id == program_id)
+        .filter(RecordFile.user_id == current_user.id, ProgramRecord.program_id == program_id)
         .first()
     )
     files = (
