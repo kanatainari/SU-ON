@@ -90,3 +90,37 @@
   .banner-art{right:10px;top:24px;width:88px;height:88px;opacity:.75;transform:none}
 }
 dialog[open] #toast{left:50%;bottom:24px;z-index:9999;filter:none;backdrop-filter:none}
+
+/* 상단 네비게이션 모바일 찌그러짐 및 줄바꿈 방지 */
+.demo-pill,
+.breadcrumb,
+.breadcrumb strong {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+@media (max-width: 700px) {
+  .topbar {
+    padding: 0 12px !important;
+    gap: 8px !important;
+  }
+  .top-left {
+    gap: 8px !important;
+    min-width: 0;
+  }
+  .top-right {
+    gap: 6px !important;
+    flex-shrink: 0;
+  }
+  .breadcrumb strong {
+    font-size: 13px !important;
+  }
+  .demo-pill {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+  #login-button {
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+  }
+}
