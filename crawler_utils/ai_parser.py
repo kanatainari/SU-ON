@@ -21,6 +21,7 @@ from .config import (
     DATE_FIELDS, STATUS_VALUES, TIME_FIELDS,
 )
 from .date_parser import SEOUL, build_schedule, extract_schedule_text
+from .ai_holds import BILLING_REVIEW_HOLD, held_program_id
 from .info_extractor import business_contacts, extract_information, labelled_facts
 from .normalizer import normalize_program
 from .validator import validate_program, valid_url
@@ -729,6 +730,9 @@ def configured_enricher(*, enabled=None, limits=None, trial=None):
 
 
 def enrich_notice(record, decision, *, body="", facts=()):
+    if held_program_id(record):
+        review(record, BILLING_REVIEW_HOLD)
+        return
     try:
         enricher = configured_enricher()
     except (ImportError, OSError, ValueError):

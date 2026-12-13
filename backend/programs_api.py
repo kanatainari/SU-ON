@@ -193,18 +193,18 @@ def catalog_router(get_db, clock=seoul_now):
                     (or_(decision.in_(("REVIEW", "EXCLUDE")), archive_notice, reasons > 0), "REVIEW"),
                     else_="GENERAL")
         fields = (*PUBLIC_FIELDS, *(DETAIL_FIELDS if detail else SEARCH_DETAIL_FIELDS))
-        clocks = () if detail else (c.apply_start_time, c.apply_end_time)
-        stmt = select(*(c[name] for name in fields), *clocks, c.evidence, kind.label("notice_kind"))
+        recruitment_fields = () if detail else (c.apply_start_time, c.apply_end_time, c.schedule_details)
+        stmt = select(*(c[name] for name in fields), *recruitment_fields, c.evidence, kind.label("notice_kind"))
         return stmt.where(or_(c.site.is_(None), c.site != DSML_SITE)), kind, postgres
 
     def annotate(row, now):
         values = dict(row)
-        values["recruitment_status"], values["recruitment_display"] = current_recruitment(values, now)
+        context = trusted_context(values)
+        values["recruitment_status"], values["recruitment_display"] = current_recruitment(values, now, context=context)
         values["explorable"] = is_explorable(values["title"], values["evidence"])
         evidence = values["evidence"] or {}
         values["search_text"] = search_text(values, evidence)
         conflicts = (evidence.get("schedule") or {}).get("conflicts") or {}
-        context = trusted_context(values)
         values["recruitment_refresh_at"] = next_recruitment_transition(context, now)
         values["recruitment_period_conflict"] = (
             "apply" in conflicts and bool((context or {}).get("conflicted"))

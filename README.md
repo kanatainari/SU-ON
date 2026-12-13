@@ -138,9 +138,26 @@ Tesseract와 한국어·영어 모델을 확인합니다. 이 확인에 실패�
 규칙을 사용합니다. 서울 시간 기준 일일 한도는
 `--daily-ai-credits` 또는 `SUON_AI_DAILY_CREDITS`로 조정합니다.
 계정 과금 정보를 확인할 수 없거나 한도를 넘을 수 있으면 크롤링과 규칙
-기반 저장을 계속하고 AI는 대기 상태로 기록합니다. 대기 중인 공지와
-실패한 공지는 원문이 그대로인 주기에 다시 호출하지 않습니다.
+기반 저장을 계속하고 AI는 대기 상태로 기록합니다. 제출 전 대기한 공지는
+다음 수집에서 다시 검토합니다. 이미 제출한 분석은 과금 여부를 확인할 수
+없어도 재전송하지 않습니다.
 [계정 가격 프로필 형식](scripts/AI_TRIAL.md)
+
+증분 분석은 소유자 동의와 BAZE 정책에 따라 승인된 키를
+`BAZE_API_KEY_1`, `BAZE_API_KEY_2`, `BAZE_API_KEY_3` 순으로 사용합니다.
+번호는 확장할 수 있으며 기존 `BAZE_API_KEY`도 마지막 순위로 지원합니다.
+계정의 확인된 잔액이나 계정 일일 크레딧 한도가 부족하면 다음 계정을 검토합니다.
+인증·권한·속도 제한 오류와 제출 후 과금 불확실성은 계정 전환 사유가 아닙니다.
+
+계정 한도는 `BAZE_ACCOUNT_DAILY_CREDITS_1`처럼 키와 같은 번호를 사용합니다.
+생략 시 프로젝트 일일 한도와 같은 값을 쓰며, 프로젝트 한도는 모든 계정에 합산 적용합니다.
+`BAZE_ACCOUNT_ID_1`처럼 키와 별개인 계정 식별자를 지정하면 키 교체나 순서
+변경 후에도 계정 이력이 이어집니다. 같은 계정의 키는 같은 식별자를 사용합니다.
+번호 없는 키는 번호 없는 설정을 사용합니다. 요금이 서로 다른 계정은 검토된
+요금 JSON의 `accounts.<계정 식별자>.pricing`에 개별 프로필을 지정할 수 있습니다.
+
+로컬 실행은 `SUON_AI_LEDGER`로 지정한 SQLite 장부를 사용할 수 있습니다.
+GitHub Actions의 Luna 실행은 아래 승인된 PostgreSQL 장부를 사용합니다.
 
 Windows 작업 스케줄러에서 프로그램에
 `C:\Users\kt246\Desktop\SU-ON\.venv\Scripts\python.exe`, 인수에
@@ -149,7 +166,7 @@ Windows 작업 스케줄러에서 프로그램에
 설정하고 00:00에 시작해 6시간마다 무기한 반복하도록 구성합니다.
 이미 실행 중인 경우 새 인스턴스를 시작하지 않도록 설정합니다. 통합 실행기도
 같은 실행 계정의 로컬 파일 잠금으로 중복 기동을 차단합니다.
-호스트 한 대에서 한 계정으로 운영하고, 통합 실행기와 개별 크롤러를 동시에
+통합 실행기와 개별 크롤러를 동시에
 예약하지 않습니다.
 
 등록 전에 운영 계정에서 다음 단발 명령으로 DB 연결과 OCR을 확인합니다.
@@ -187,6 +204,80 @@ Tesseract에 `kor`와 `eng` 학습 데이터가 필요합니다. PATH 밖에 설
 사이트 및 통합 수집에서 DSML 단독 게시판을 비활성화한다. 통합공지의 작성 부서·주관 기관은 필터 조건에 포함하지 않는다.
 
 ### 6시간 운영 수집 준비
+
+#### GitHub Actions
+
+**SU-ON crawler**는 한국 시간 00:00, 06:00, 12:00, 18:00에 예약됩니다.
+GitHub는 기본 브랜치의 워크플로를 사용하며 실제 시작은 지연될 수 있습니다.
+예약과 수동 실행은 동시 실행을 막고 Ubuntu 작업은 12분으로 제한합니다.
+31일 기준 예약 작업의 러너 시간 상한은 1,488분이며, 수동 실행은 별도로
+계산합니다. 저장소의 Actions 사용량·지출 한도도 확인합니다.
+[GitHub 예약 및 동시 실행](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+
+| 목적 | 설정 |
+| --- | --- |
+| 즉시 테스트 | **Actions → SU-ON crawler → Run workflow → test**. 운영 시크릿 없이 모의 응답 테스트를 실행합니다. |
+| 예약 테스트 활성화 | 저장소 Actions 변수 `SUON_CRAWLER_SCHEDULE_ENABLED=true`, `SUON_CRAWLER_SCHEDULE_MODE=test` |
+| 즉시 운영 수집 | 아래 준비와 승인 후 `SUON_CRAWLER_PRODUCTION_ENABLED=true`를 설정하고 기본 브랜치에서 **Run workflow → production** 선택 |
+| 예약 운영 수집 활성화 | 수동 운영 수집 검증 후 `SUON_CRAWLER_SCHEDULE_ENABLED=true`, `SUON_CRAWLER_SCHEDULE_MODE=production` |
+| 예약 중지 | `SUON_CRAWLER_SCHEDULE_ENABLED=false` |
+| 운영 또는 Luna 중지 | 운영 전체는 `SUON_CRAWLER_PRODUCTION_ENABLED=false`, Luna만 중지하려면 `SUON_CRAWLER_AI_ENABLED=false` |
+| 실행 중인 작업 중단 | **Actions → 해당 실행 → Cancel workflow**. 워크플로 전체를 비활성화하려면 **Disable workflow** 선택 |
+
+설정이 비어 있으면 예약 작업, 운영 DB 쓰기, Luna가 모두 비활성입니다.
+변수 변경은 이미 실행 중인 작업에 적용되지 않습니다.
+[GitHub 워크플로 실행 관리](https://docs.github.com/en/actions/how-tos/manage-workflow-runs)
+
+운영 승인 후 `crawler-production` GitHub Environment를 만들고 배포 브랜치를
+기본 브랜치로 제한합니다. 저장소 플랜에서 지원하면 필수 검토자를 설정합니다.
+`SUON_CRAWLER_SOURCES`에는 정기 수집과 재게시가 승인된 `suwon`, `career`,
+또는 `suwon,career`를 지정합니다. Canvas와 DSML은 수집 대상에서 제외됩니다.
+`DATABASE_URL`과 BAZE 키는 GitHub Secrets에서 운영 단계에 주입합니다.
+[GitHub 환경 보호 규칙](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments)
+
+Luna는 아래 장부 이관 승인 후 별도로 활성화합니다. Supabase 직접 연결 또는
+세션 풀러(5432)의 전용 DB URL을
+`SUON_AI_DATABASE_URL` Secret에 저장합니다. Actions 변수에는 승인된 요금
+JSON을 `SUON_AI_PRICING_PROFILE`에, 장부 UUID를 `SUON_AI_LEDGER_ID`에 설정합니다.
+프로젝트 한도는 `SUON_AI_DAILY_CREDITS`, 계정 식별자와 한도는
+`BAZE_ACCOUNT_ID_1`, `BAZE_ACCOUNT_DAILY_CREDITS_1`처럼 번호별로 설정할 수 있습니다.
+설정을 검토한 뒤 `SUON_CRAWLER_AI_ENABLED=true`로 전환합니다.
+
+과거 과금이 미확인된 공지 `1592539592`, `2039465463`, `562547434`는
+내용 변경과 관계없이 기본적으로 Luna 분석을 보류합니다. 일반 수집과
+규칙 기반 저장은 계속됩니다. 과금 확인 후 해제할 프로그램 ID만
+Actions 변수 `SUON_AI_RELEASE_HOLDS`에 쉼표로 구분해 등록합니다.
+로컬에서 실행할 때는 같은 이름의 환경변수를 사용합니다. ID를 변수에서
+제거하면 해당 공지는 다시 보류되며, 보류 해제 후에도 기존 분석 지문과
+장부의 중복 방지·비용 한도가 적용됩니다.
+
+#### Luna 장부 변경 계획
+
+| 방식 | 강제 종료 시 동작 | 용도 |
+| --- | --- | --- |
+| 영구 디스크의 SQLite | 요청 전에 커밋한 예약이 같은 디스크에 남습니다. | 동일한 영구 파일을 여는 로컬 실행 |
+| Actions 캐시·아티팩트의 SQLite | 요청 후 업로드 전에 종료되면 새 예약이 유실될 수 있습니다. | 백업·오프라인 분석 |
+| Supabase PostgreSQL | 요청 전 동기 커밋한 예약을 다른 러너에서도 조회합니다. 잠금으로 예산 확인과 예약을 직렬화합니다. | GitHub-hosted 운영 |
+
+[002-luna-ledger.sql](migrations/postgresql/002-luna-ledger.sql)은 장부 전용
+`suon_ai` 스키마에 식별자, 요청·과금, 계정별 잔액, 검증 결과 캐시를 추가하는
+별도 승인 대상입니다. `suon_ai_runner` 전용 로그인 역할에는 장부 조회·예약·결과
+갱신 권한을 부여합니다. 스키마 변경, 예약 삭제, 장부 식별자 변경은 관리자 권한을
+사용합니다. 연결 시 Supabase 호스트 및 TLS 서버 인증을 검증합니다.
+
+1. Luna를 끄고 이전 실행이 끝난 것을 확인한 뒤 SQLite 장부를 백업합니다.
+2. 승인 후 전용 역할과 스키마를 준비하고 기존 `auto_billing`, 검증된 `cache`,
+   `auto_account_balance`가 있으면 같은 열과 크레딧 단위로 이관합니다.
+   계정 미기록 사용량은 전체 일일 한도와 각 계정 한도에 보수적으로 반영됩니다.
+3. 행 수, 미확인 요청, 당일 사용량, 검증 결과를 대조합니다. 검증 후 관리자 권한으로
+   `suon_ai.ledger_state(singleton, identity, version)`에
+   `(true, 승인된 새 UUID, 1)`을 등록하고 Actions UUID와 일치시킵니다.
+4. 장부가 없거나 식별자가 다르거나 연결할 수 없으면 AI 요청은 대기합니다.
+   장애나 백업 복원 후에는 Luna를 끈 상태에서 공급자 사용량과 제출 이력을
+   대조한 뒤 활성화합니다. 같은 UUID를 가진 과거 백업은 UUID 검사만으로
+   탐지할 수 없습니다. 과금 미확인 예약은 공급자의 과금을 확인할 때까지 보존합니다.
+
+#### 로컬 실행
 
 통합공지, 취업지원처, 공개 Canvas를 출처별로 실행한다. 단독 DSML 게시판은 실행 대상에서 제외한다. PostgreSQL 상세·회차·근거 저장은 공통 프로그램 저장과 같은 트랜잭션에서 실행하며, 취업지원처 미확인 ID나 URL 불일치는 HOLD 처리한다. 출처 수집이 중단되면 해당 출처 배치를 보류한다. 모집 상태 갱신은 검증된 기간 정보로 수행한다.
 

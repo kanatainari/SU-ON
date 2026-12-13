@@ -1,5 +1,5 @@
 from contextlib import redirect_stdout
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -58,7 +58,8 @@ class CatalogTests(unittest.TestCase):
                 yield db
 
         self.app = FastAPI()
-        self.app.include_router(catalog_router(session))
+        self.now = datetime(2026, 11, 30, 14, 59, 59, tzinfo=timezone.utc)
+        self.app.include_router(catalog_router(session, clock=lambda: self.now))
 
     def get(self, suffix=""):
         return asyncio.run(call(self.app, "/api/v1/programs" + suffix))
@@ -85,6 +86,45 @@ class CatalogTests(unittest.TestCase):
         with self.engine.begin() as db:
             programs.drop(db)
         self.assertEqual(self.get()[0], 503)
+
+    def test_activity_deadline_is_shared_by_list_and_detail(self):
+        with self.engine.begin() as db:
+            db.execute(programs.insert().values(
+                id=10, title="특강", site="학교", link="https://example.org",
+                recruitment_status="UNKNOWN", activity_status="IN_PROGRESS",
+                program_start=date(2026, 11, 30), program_end=date(2026, 12, 3),
+                evidence={"schedule": {"candidates": {"program": [
+                    {"source": "detail", "start": "2026-11-30", "end": "2026-12-03"},
+                ]}}},
+                review_reasons=[],
+            ))
+        status, page = self.get("?recruitment_status=OPEN&page_size=1")
+        self.assertEqual((status, page["total"], page["items"][0]["id"]), (200, 2, 10))
+        status, detail = self.get("/10")
+        self.assertEqual(status, 200)
+        for item in (page["items"][0], detail):
+            self.assertEqual(item["recruitment_status"], "OPEN")
+            self.assertEqual(item["recruitment_display"], "DEADLINE_TODAY_TIME_UNKNOWN")
+            self.assertEqual(item["recruitment_refresh_at"], "2026-12-01T00:00:00+09:00")
+            self.assertIsNone(item["apply_start"])
+            self.assertIsNone(item["apply_end"])
+        self.now += timedelta(seconds=1)
+        self.assertEqual(self.get("?recruitment_status=OPEN")[1]["total"], 1)
+        self.assertEqual(self.get("/10")[1]["recruitment_status"], "CLOSED")
+
+    def test_single_schedule_detail_without_program_columns_reaches_both_endpoints(self):
+        with self.engine.begin() as db:
+            db.execute(programs.insert().values(
+                id=11, title="설명회", site="학교", link="https://example.org",
+                recruitment_status="UNKNOWN", activity_status="UNKNOWN", evidence={},
+                schedule_details=[{"kind": "program_session", "source": "detail_body", "start": "2026-11-30"}],
+            ))
+        status, page = self.get("?recruitment_status=OPEN&page_size=1")
+        self.assertEqual((status, page["total"], page["items"][0]["id"]), (200, 2, 11))
+        status, item = self.get("/11")
+        self.assertEqual((status, item["recruitment_display"]), (200, "DEADLINE_TODAY_TIME_UNKNOWN"))
+        self.assertIsNone(item["program_start"])
+        self.assertIsNone(item["apply_end"])
 
 
 class OperationTests(unittest.TestCase):

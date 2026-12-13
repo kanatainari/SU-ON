@@ -141,8 +141,9 @@ def main():
             from crawler_utils.ocr_parser import DEFAULT_READER
             DEFAULT_READER.disk_path = local / "poster-ocr.sqlite3"
             if args.incremental_ai:
-                from crawler_utils.ai_parser import AIError, configured_enricher
-                from crawler_utils.auto_update import AutoUpdate
+                from crawler_utils.ai_parser import AIError
+                from crawler_utils.auto_update import configured_auto_update
+                from crawler_utils.storage import StorageError
                 profile = {}
                 if args.ai_pricing_profile:
                     try:
@@ -151,11 +152,10 @@ def main():
                             raise ValueError
                     except (OSError, ValueError):
                         logging.warning("AI pricing profile unavailable; eligible notices stay pending")
-                enricher = configured_enricher(enabled=True, trial=("automation",{}))
                 try:
-                    automation = AutoUpdate(enricher.client,enricher.path,profile,daily_limit=args.daily_ai_credits)
-                except AIError:
-                    parser.error("invalid --daily-ai-credits")
+                    automation = configured_auto_update(profile, daily_limit=args.daily_ai_credits)
+                except (AIError, StorageError, OSError, ValueError, TypeError, AttributeError):
+                    logging.warning("AI account configuration unavailable; rule-based collection continues")
                 args.ocr = True
             sources = args.source or ("suwon", "career")
             if not args.schedule:

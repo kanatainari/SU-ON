@@ -37,6 +37,22 @@ def observation(previous, changes=None, seconds=1):
 
 
 class StorageTests(unittest.TestCase):
+    def test_crawled_activity_date_updates_only_recruitment_status(self):
+        raw = {**RAW, "program_start": "2026-11-30", "program_end": "2026-12-03",
+               "evidence": {"schedule": {"candidates": {"program": [
+                   {"source": "detail", "start": "2026-11-30", "end": "2026-12-03"},
+               ]}}}}
+        initial = stored(raw)
+        self.assertEqual(initial["recruitment_status"], "OPEN")
+        self.assertIsNone(initial["apply_start"])
+        self.assertIsNone(initial["apply_end"])
+        report = decide(capture(raw, now=datetime(2026, 11, 30, 15, tzinfo=timezone.utc)), initial, [])
+        self.assertEqual(report["values"]["recruitment_status"], "CLOSED")
+        self.assertEqual(report["values"]["program_start"], date(2026, 11, 30))
+        self.assertEqual(report["values"]["program_end"], date(2026, 12, 3))
+        self.assertIsNone(report["values"]["apply_start"])
+        self.assertIsNone(report["values"]["apply_end"])
+
     def test_insert_identity_and_repeat(self):
         initial = decide(capture(RAW, now=STAMP), None, [])
         self.assertNotIn("id", initial["values"])

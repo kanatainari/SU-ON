@@ -48,7 +48,7 @@ LABELS = {
     "apply": r"(?:신청|접수|모집|지원)\s*(?:기간|일정|일시|(?=[:：]))",
     "program": (
         r"(?:(?:행사|운영|활동|사용|사업|특강|세미나|개최|대회|강의|수업|진행|해커톤)\s*"
-        r"(?:일시|일정|기간|날짜|일자)|(?<![\w])(?:일시|일정|날짜)\s*[:：])"
+        r"(?:일시|일정|기간|날짜|일자)|(?<![\w])(?:일시|일정|날짜|(?:일시|일자|날짜)\s*(?:및|·|/|와)\s*장소)\s*[:：])"
     ),
 }
 LABEL = re.compile("|".join(f"(?P<{kind}>{pattern})" for kind, pattern in LABELS.items()), re.I)
@@ -172,6 +172,8 @@ def relative_day(match, published):
 
 def parse_period(raw, kind="program", published=None, *, context_year=None):
     """Return typed boundaries and reasons for one labelled expression."""
+    if kind == "program":
+        raw = re.sub(r"^\s*(일시|일자|날짜)\s*(?:및|·|/|와)\s*장소\s*[:：]", r"\1:", raw)
     text = FIELD_BREAK.split(raw, maxsplit=1)[0].strip()
     if kind == "created_at" and "T" in text:
         try:
@@ -334,6 +336,8 @@ def extract_schedule_text(lines, source="detail_body"):
                 raw += " " + lines[index + 1].strip()
             kind = match.lastgroup
             before = line[:match.start()]
+            if kind == "program" and re.search(r"(?:게시|작성|등록|수정|갱신|업로드)\s*$", before):
+                continue
             revision_prefix = re.search(r"(?:변경|수정|연장)\s*(?:후|된)\s*[:：\]]?\s*$", before)
             if revision_prefix and kind.startswith("apply"):
                 raw = revision_prefix[0] + " " + raw
