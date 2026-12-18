@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect
@@ -238,6 +239,7 @@ app.add_middleware(
     allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
+    expose_headers=["Content-Disposition"],
     allow_headers=["*"],
 )
 app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
@@ -313,7 +315,7 @@ def serialize_file(f: RecordFile) -> RecordFileResponse:
         programId=f.program_id,
         name=f.original_name,
         size=f.size,
-        url=f"http://localhost:8000/uploads/{f.stored_path}",
+        url=f"/api/v1/me/records/files/{f.id}",
     )
 
 
@@ -667,12 +669,7 @@ async def upload_record_file(
     return serialize_file(record_file)
 
 
-@app.delete("/api/v1/me/records/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_record_file(
-    file_id: str,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
+def get_record_file(file_id: str, current_user: User, db: Session) -> RecordFile:
     record_file = (
         db.query(RecordFile)
         .filter(RecordFile.id == file_id, RecordFile.user_id == current_user.id)
@@ -681,6 +678,29 @@ def delete_record_file(
     if not record_file:
         raise HTTPException(status_code=404, detail="해당 첨부파일을 찾을 수 없습니다.")
 
+    return record_file
+
+
+@app.get("/api/v1/me/records/files/{file_id}")
+def download_record_file(
+    file_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    record_file = get_record_file(file_id, current_user, db)
+    path = UPLOAD_DIR / record_file.stored_path
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="서버에 원본 파일이 없습니다. 다시 첨부해 주세요.")
+    return FileResponse(path, filename=record_file.original_name, media_type="application/octet-stream")
+
+
+@app.delete("/api/v1/me/records/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_record_file(
+    file_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    record_file = get_record_file(file_id, current_user, db)
     disk_path = UPLOAD_DIR / record_file.stored_path
     if disk_path.exists():
         disk_path.unlink()

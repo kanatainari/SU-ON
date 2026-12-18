@@ -38,7 +38,7 @@
   let showAllKeywords = false;
   let calendarMonth = new Date(parse(today).getFullYear(), parse(today).getMonth(), 1), miniMonth = new Date(calendarMonth), selectedDay = today, miniDay = today;
   let modal = null, toastTimer, lastFocus = null, recordDirty = false;
-  let fileDB = null, filePersistent = false, attachments = [], objectURLs = [];
+  let fileDB = null, filePersistent = false, attachments = [];
   const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const paths = { home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>', programs: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4m8-4v4M8 11h8m-8 4h6"/>', calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h1m4 0h1m-6 3h1m4 0h1"/>', guides: '<path d="M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-7-2-10 1v15"/>', roadmap: '<path d="M5 4h12a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h11M5 2v4m14 8v6"/><circle cx="5" cy="4" r="2"/><circle cx="19" cy="18" r="2"/>', search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>', eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/>', check: '<path d="m5 12 4 4L19 6"/>', bell: '<path d="M5 16h14l-2-3V8a5 5 0 0 0-10 0v5zm5 4h4"/>' };
   const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.home}</svg>`;
@@ -164,7 +164,7 @@
     }
   }
 
-  async function apiFetch(path, options = {}) {
+  async function apiFetch(path, options = {}, responseType = 'json') {
     const { token } = getAuth();
     const headers = { ...(options.headers || {}) };
     if (options.body && !(options.body instanceof FormData)) {
@@ -183,6 +183,12 @@
       throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.');
     }
     if (res.status === 204) return null;
+    if (res.ok && responseType === 'blob') {
+      if (!res.headers.get('Content-Disposition')?.startsWith('attachment')) {
+        throw new Error('서버에서 첨부파일을 받지 못했습니다.');
+      }
+      return res.blob();
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || '요청 처리 중 오류가 발생했습니다.');
     return data;
@@ -1010,7 +1016,6 @@
     closeModal(true); closeCareerPopover(); $('#sidebar').classList.remove('open'); syncSidebar(); render(); window.scrollTo(0, 0);
   }
   function openModal(kind, id, content, title) { closeCareerPopover(); lastFocus = document.activeElement; modal = { kind, id }; $('#dialog-content').innerHTML = `<div class="modal-header"><h2 id="modal-title">${title}</h2><button class="icon-button" data-action="close-modal" aria-label="닫기">×</button></div><div class="modal-content">${content}</div>`; $('#detail-dialog').setAttribute('aria-labelledby', 'modal-title'); if (!$('#detail-dialog').open) $('#detail-dialog').showModal(); }
-  function revokeURLs() { objectURLs.forEach(u => URL.revokeObjectURL(u)); objectURLs = []; }
 
   async function syncNoteToServer(programId, noteValue) {
     const token = getAuth().token;
@@ -1039,7 +1044,7 @@
     }
   }
 
-  function closeModal(force = false) { if (!$('#detail-dialog').open) return; if ($('#poster-dialog').open) $('#poster-dialog').close(); saveDraft(); $('#detail-dialog').close(); modal = null; revokeURLs(); if (!force) { render(); lastFocus?.isConnected && lastFocus.focus(); } }
+  function closeModal(force = false) { if (!$('#detail-dialog').open) return; if ($('#poster-dialog').open) $('#poster-dialog').close(); saveDraft(); $('#detail-dialog').close(); modal = null; if (!force) { render(); lastFocus?.isConnected && lastFocus.focus(); } }
   const detailRequests = new Map();
   function publicLink(url, label) {
     try {
@@ -1185,15 +1190,27 @@
     openModal('guide', id, `<div class="guide-modal-cover ${g.color}" ${g.image ? `style="background-image:url('${esc(g.image)}');background-size:cover;background-position:center;"` : ''}><small>MAJOR GUIDEBOOK</small><h3>${g.name}</h3>${g.image ? '' : `<span class="guide-illustration" aria-hidden="true">${guideIllustration(g)}</span>`}</div><h4>무엇을 배우나요?</h4><p>${g.subjects}</p><h4>어떤 진로로 이어질까요?</h4><p>${g.paths}</p><h4>이런 경험을 쌓아보세요</h4><ul class="modal-list"><li>전공의 기초를 프로젝트에 적용해 보기</li><li>관심 직무의 현직자와 만나 진로 탐색하기</li><li>협업 과정과 배운 점을 나만의 기록으로 남기기</li></ul>${detailMediaHtml}<button class="primary-button" data-action="guide-programs" data-id="${g.id}">추천 비교과 프로그램 찾기 ↗</button>`, '전공 가이드북');
   }
 
+  async function downloadFile(id) {
+    const file = attachments.find(f => f.id === id);
+    if (!file) return toast('첨부파일을 찾을 수 없습니다.');
+    try {
+      const blob = file.blob || await apiFetch(`/me/records/files/${encodeURIComponent(id)}`, {}, 'blob');
+      if (blob?.size !== file.size) return toast('파일 크기가 일치하지 않습니다. 원본을 확인해 주세요.');
+      const link = document.createElement('a');
+      link.download = file.name;
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      // Keep the URL alive even if the record dialog closes immediately.
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      link.click();
+    } catch (err) {
+      toast(err instanceof SyntaxError || err instanceof TypeError ? '파일을 내려받지 못했습니다. 서버 연결을 확인해 주세요.' : err.message);
+    }
+  }
+
   function fileRows(id) {
-    revokeURLs();
     return attachments.filter(f => f.programId === Number(id)).map(f => {
-      let href = f.url || '';
-      if (!href && f.blob) {
-        href = URL.createObjectURL(f.blob);
-        objectURLs.push(href);
-      }
-      return `<div class="file-row"><a href="${esc(href)}" download="${esc(f.name)}" target="_blank" rel="noopener" aria-label="${esc(f.name)} 다운로드">↧ ${esc(f.name)}</a><span>${Math.max(1, Math.round(f.size / 1024))} KB</span><button data-action="delete-file" data-id="${esc(f.id)}" aria-label="${esc(f.name)} 삭제">삭제</button></div>`;
+      return `<div class="file-row"><button type="button" class="file-name" data-action="download-file" data-id="${esc(f.id)}" aria-label="${esc(f.name)} 다운로드">↧ ${esc(f.name)}</button><span>${Math.max(1, Math.round(f.size / 1024))} KB</span><button data-action="delete-file" data-id="${esc(f.id)}" aria-label="${esc(f.name)} 삭제">삭제</button></div>`;
     }).join('') || '<span class="subtle">아직 첨부한 파일이 없어요.</span>';
   }
 
@@ -1399,6 +1416,7 @@
     else if (a === 'only-stars') { onlyStars = !onlyStars; render(); }
     else if (a === 'star') { saveDraft(); await toggle('stars', id); refreshState(); }
     else if (a === 'record') record(id);
+    else if (a === 'download-file') await downloadFile(id);
     else if (a === 'delete-file') await deleteFile(id);
     else if (a === 'close-career-popover') closeCareerPopover();
     else if (a === 'logout') {

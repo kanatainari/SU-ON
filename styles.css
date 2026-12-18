@@ -2091,7 +2091,7 @@ textarea.form-input {
   font-size: 11px
 }
 
-.file-row a,
+.file-row button.file-name,
 .file-name {
   flex: 1;
   min-width: 0;
@@ -2099,7 +2099,7 @@ textarea.form-input {
   color: var(--green)
 }
 
-.file-row a:hover {
+.file-row button.file-name:hover {
   text-decoration: underline
 }
 
@@ -2108,7 +2108,7 @@ textarea.form-input {
   color: #52647a
 }
 
-.file-row button {
+.file-row button[data-action="delete-file"] {
   font-size: 10px;
   color: #52647a
 }
