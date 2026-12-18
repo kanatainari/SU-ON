@@ -1773,18 +1773,6 @@ main {
   white-space: nowrap
 }
 
-.major-pill {
-  position: absolute;
-  top: 15px;
-  right: 12px;
-  font-size: 8px;
-  background: #ffffffb0;
-  color: #142d4e;
-  padding: 2px 6px;
-  border-radius: 4px;
-  z-index: 2
-}
-
 .more-guides {
   text-align: center;
   margin-top: 28px
@@ -2234,20 +2222,6 @@ textarea.form-input {
 
 .guide-image-cover {
   position: relative
-}
-
-.guide-major-profile {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 16px;
-  margin: 0 0 22px
-}
-
-.guide-major-profile strong {
-  margin-inline-end: 8px
 }
 
 #detail-dialog:has(#major-form) {

@@ -786,7 +786,9 @@
       const weekly = allEvents.filter(p => p.start <= weekEnd && p.end >= weekStart);
       for (let dow = 0; dow < 7; dow++) {
         const d = dates[week * 7 + dow], day = iso(d), todos = state.todos.filter(t => t.date === day);
-        cells += `<div class="calendar-cell ${d.getMonth() !== calendarMonth.getMonth() ? 'outside' : ''} ${day === selectedDay ? 'selected' : ''}"><button class="date-button ${day === today ? 'today' : ''}" data-action="calendar-day" data-date="${day}" aria-label="${full(day)} 선택" aria-pressed="${day === selectedDay}">${d.getDate()}</button>${weekly.map(p => p.start <= day && p.end >= day ? `<button class="calendar-event ${has('applied', p.id) ? 'applied' : 'liked'} ${day === p.start || dow === 0 ? 'start' : ''} ${day === p.end || dow === 6 ? 'end' : ''}" data-action="detail" data-id="${p.id}" title="${esc(p.title)} · ${range(p.start, p.end)}" aria-label="${full(day)} ${esc(p.title)} ${has('applied', p.id) ? '신청 완료' : '찜한 프로그램'}">${has('applied', p.id) ? '' : '| '}${esc(p.title)}</button>` : '<div class="event-slot"></div>').join('')}${todos.length ? `<button class="todo-dot" data-action="date-todos" data-date="${day}" title="${esc(todos.map(t => t.text).join(', '))}">· 할 일 ${todos.length}개</button>` : ''}</div>`;
+        // Keep multi-day events aligned, but skip empty rows after the last event of the day.
+        const lastEvent = weekly.findLastIndex(p => p.start <= day && p.end >= day);
+        cells += `<div class="calendar-cell ${d.getMonth() !== calendarMonth.getMonth() ? 'outside' : ''} ${day === selectedDay ? 'selected' : ''}"><button class="date-button ${day === today ? 'today' : ''}" data-action="calendar-day" data-date="${day}" aria-label="${full(day)} 선택" aria-pressed="${day === selectedDay}">${d.getDate()}</button>${weekly.slice(0, lastEvent + 1).map(p => p.start <= day && p.end >= day ? `<button class="calendar-event ${has('applied', p.id) ? 'applied' : 'liked'} ${day === p.start || dow === 0 ? 'start' : ''} ${day === p.end || dow === 6 ? 'end' : ''}" data-action="detail" data-id="${p.id}" title="${esc(p.title)} · ${range(p.start, p.end)}" aria-label="${full(day)} ${esc(p.title)} ${has('applied', p.id) ? '신청 완료' : '찜한 프로그램'}">${has('applied', p.id) ? '' : '| '}${esc(p.title)}</button>` : '<div class="event-slot"></div>').join('')}${todos.length ? `<button class="todo-dot" data-action="date-todos" data-date="${day}" title="${esc(todos.map(t => t.text).join(', '))}">· 할 일 ${todos.length}개</button>` : ''}</div>`;
       }
     }
     const unknown = D.programs.filter(p => !p.hasExactProgramPeriod && (has('applied', p.id) || (showLiked && has('liked', p.id))));
@@ -924,15 +926,12 @@
     </svg>`;
   }
 
-  function guideCover(g, isMine) {
-    const badge = isMine ? '<span class="major-pill">나의 전공</span>' : '';
-
+  function guideCover(g) {
     if (g.image) {
-      return `<div class="guide-image-cover">${badge}<img class="cover-image" src="${esc(g.image)}" alt="${esc(g.name)} 가이드북 표지"></div>`;
+      return `<div class="guide-image-cover"><img class="cover-image" src="${esc(g.image)}" alt="${esc(g.name)} 가이드북 표지"></div>`;
     }
 
     return `<div class="guide-cover ${esc(g.color)}">
-    ${badge}
     <small>SU:ON<br>MAJOR GUIDEBOOK</small>
     <span class="guide-illustration" aria-hidden="true">${guideIllustration(g)}</span>
     <strong>${esc(g.name)}<span class="cover-footer">${esc(g.en)}</span></strong>
@@ -946,25 +945,18 @@
     return items.map(g => {
       const isMine = g.id === scope.mine?.id;
       const description = isMine ? `${esc(scope.auth.name || '수온')}님의 전공 가이드북` : '전공별 진로와 추천 활동';
-      return `<article class="guide-card">${guideCover(g, isMine)}<div class="guide-meta"><div><h3>${esc(g.name)}</h3><p>${description}</p></div><button type="button" data-action="guide" data-id="${esc(g.id)}">가이드북 보기 ↗</button></div></article>`;
+      return `<article class="guide-card">${guideCover(g)}<div class="guide-meta"><div><h3>${esc(g.name)}</h3><p>${description}</p></div><button type="button" data-action="guide" data-id="${esc(g.id)}">가이드북 보기 ↗</button></div></article>`;
     }).join('');
   }
   function guides() {
     const scope = guideScope();
     const { auth, major, college, scoped } = scope;
-    const title = scoped ? `${esc(college.collegeName)} 전공 가이드북` : '전체 전공 가이드북';
-    const description = scoped ? '소속 단과대학의 공개 가이드북을 확인할 수 있어요.' :
-      college ? '모든 단과대학의 공개 가이드북을 확인할 수 있어요.' : '학과를 설정하면 소속 단과대학의 가이드북을 먼저 볼 수 있어요.';
-    const scopeButton = !scoped && college ? '<button class="secondary-button" data-action="less-guides">나의 단과대학 가이드북 보기</button>' : '';
-    const setupButton = !auth.token ? '<button class="secondary-button" data-action="major-settings">학과 설정</button>' : '';
+    const intro = scoped
+      ? `<div class="guide-intro"><div><h2>${esc(college.collegeName)} 전공 가이드북</h2><p>소속 단과대학의 공개 가이드북을 확인할 수 있어요.</p></div></div>`
+      : college ? '<div class="guide-intro"><button class="secondary-button" data-action="less-guides">나의 단과대학 가이드북 보기</button></div>' : '';
     const unpublished = auth.token && major && !major.pageUrl ? '<p class="info-note">나의 전공 가이드북은 아직 공개되지 않았어요.</p>' : '';
-    const profile = auth.token ? `<div class="guide-major-profile panel">
-     <div><div class="muted">나의 전공</div><strong>${esc(major?.name || auth.major || '선택 안됨')}</strong>
-     <span class="muted">${esc(college?.collegeName || '단과대학 미확인')}</span></div>
-     <button type="button" class="secondary-button" data-action="major-settings">${auth.major && auth.major !== '선택 안됨' ? '학과 변경' : '학과 설정'}</button>
-   </div>`: '';
     return heading('MAJOR GUIDEBOOK', '전공 가이드북', '전공의 이해부터 진로 탐색까지, 나에게 필요한 방향을 찾아보세요.') +
-      `${profile}<div class="guide-intro"><div><h2>${title}</h2><p>${description}</p></div>${scopeButton}${setupButton}</div>
+      `${intro}
      <form class="search-box guide-search" id="guide-search-form">${icon('search')}<input type="search" id="guide-search" aria-label="전공 또는 단과대학 검색" placeholder="전공명, 영문명 또는 단과대학명 검색" value="${esc(guideQuery)}"><button class="primary-button">검색</button></form>
      <p class="info-note">전공별 교육과정, 진로 로드맵 및 관련 자격증 정보를 확인해 보세요.</p>${unpublished}
      <div class="guide-grid" id="guide-results" aria-live="polite">${guideCards(scope)}</div>
