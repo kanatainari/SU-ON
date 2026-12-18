@@ -951,16 +951,19 @@
   function guides() {
     const scope = guideScope();
     const { auth, major, college, scoped } = scope;
+    const collapseButton = '<button type="button" class="secondary-button" data-action="less-guides" aria-controls="guide-results" aria-expanded="true">전체 가이드북 접기 ↑</button>';
     const intro = scoped
       ? `<div class="guide-intro"><div><h2>${esc(college.collegeName)} 전공 가이드북</h2><p>소속 단과대학의 공개 가이드북을 확인할 수 있어요.</p></div></div>`
-      : college ? '<div class="guide-intro"><button class="secondary-button" data-action="less-guides">나의 단과대학 가이드북 보기</button></div>' : '';
+      : college ? `<div class="guide-intro">${collapseButton}</div>` : '';
     const unpublished = auth.token && major && !major.pageUrl ? '<p class="info-note">나의 전공 가이드북은 아직 공개되지 않았어요.</p>' : '';
     return heading('MAJOR GUIDEBOOK', '전공 가이드북', '전공의 이해부터 진로 탐색까지, 나에게 필요한 방향을 찾아보세요.') +
       `${intro}
      <form class="search-box guide-search" id="guide-search-form">${icon('search')}<input type="search" id="guide-search" aria-label="전공 또는 단과대학 검색" placeholder="전공명, 영문명 또는 단과대학명 검색" value="${esc(guideQuery)}"><button class="primary-button">검색</button></form>
      <p class="info-note">전공별 교육과정, 진로 로드맵 및 관련 자격증 정보를 확인해 보세요.</p>${unpublished}
      <div class="guide-grid" id="guide-results" aria-live="polite">${guideCards(scope)}</div>
-     ${scoped ? `<div class="more-guides"><button class="secondary-button" data-action="more-guides">전체 가이드북 보기 <span class="count">${D.guides.length}</span> ↓</button></div>` : ''}`;
+     ${college ? `<div class="more-guides">${scoped
+       ? `<button type="button" class="secondary-button" data-action="more-guides" aria-controls="guide-results" aria-expanded="false">전체 가이드북 보기 <span class="count">${D.guides.length}</span> ↓</button>`
+       : collapseButton}</div>` : ''}`;
   }
   const roadPrograms = () => D.programs.filter(isRoadmapAvailable).sort((a, b) => {
     if (a.hasExactProgramPeriod !== b.hasExactProgramPeriod) return a.hasExactProgramPeriod ? -1 : 1;
@@ -1097,6 +1100,9 @@
     const files = (d?.attachments || []).map(item => '<li>' + (publicLink(item.url, item.filename) || esc(item.filename) + ' · 원본 공지에서 확인') + '</li>');
     const institution = f.provider && f.provider === d?.organizer ? '' : plain(d?.organizer);
     const method = plain(d?.application_method || f.application_method) || publicLink(p.applicationUrl, '신청 페이지');
+    const teamRequirement = /겨울\s*방학.*AI.*스타트업.*참가자\s*모집/i.test(p.title)
+      && /^[O0]7H\s*팀\s*\),\s*개인 신청 가능$/i.test(d?.team_requirement?.trim())
+      ? '팀, 개인 신청 가능' : d?.team_requirement;
     const info = [
       line(canvas ? '신청 기간' : '모집 기간', p.recruitmentPeriodConflict ? warning('application_period') : plain(application), 'application_period', true),
       line(canvas ? '학습 기간' : '활동 기간', plain(learning), 'learning_period', canvas || Boolean(learning)),
@@ -1104,7 +1110,7 @@
       line('지원 가능 학년', plain(d?.grade_requirement) === plain(p.target) ? '' : plain(d?.grade_requirement)),
       line('지원 가능 전공', plain(d?.department_requirement)), line('지원 제외 대상', plain(f.excluded_audience)),
       line('필수 지원조건', list(d?.requirements), 'requirements'), line('우대조건', list(d?.preferred_qualifications)),
-      line('팀 구성', plain(d?.team_requirement)), line('선발 방식', plain(f.selection_method)),
+      line('팀 구성', plain(teamRequirement)), line('선발 방식', plain(f.selection_method)),
       canvas ? line('제공 기관', plain(f.provider)) + line('강좌 유형', plain(f.course_type)) +
         line('신청 인원', plain(f.enrolled_count != null ? f.enrolled_count + '명 승인' + (f.pending_count > 0 ? ' · 대기 ' + f.pending_count + '명' : '') : null)) +
         line('모집 정원', plain(f.unlimited === 1 ? '무제한' : f.enrollment_limit != null ? f.enrollment_limit + '명' : null)) +
@@ -1383,7 +1389,7 @@
     }
     else if (a === 'major-settings') openMajorModal();
     else if (a === 'more-guides') { allGuides = true; guideQuery = ''; render(); }
-    else if (a === 'less-guides') { allGuides = false; guideQuery = ''; render(); }
+    else if (a === 'less-guides') { resetGuideScope(); render(); window.scrollTo(0, 0); }
     else if (a === 'guide') {
       const guide = D.guides.find(g => g.id === id);
       if (guide?.pageUrl) location.assign(guide.pageUrl);
