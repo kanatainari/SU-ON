@@ -90,7 +90,6 @@
     const careerEl = $('#sidebar-career');
     const careerBox = careerEl?.closest('.career-box') || careerEl;
     const loginBtn = $('#login-button');
-    const helpBtn = $('#help-button');
     const statusPill = $('#auth-status-pill');
 
     if (profileEl) {
@@ -601,10 +600,6 @@
           ${miniCalendar()}
         </section>
 
-        <section class="panel todo-panel" id="home-todos">
-          ${homeTodos()}
-        </section>
-
         <section class="panel" aria-label="관련 사이트 바로가기" style="padding:18px 20px;">
           <div class="panel-title" style="margin-bottom:10px;">
             <h2>관련 사이트 바로가기</h2>
@@ -700,10 +695,20 @@
   function monthNav(month, type) { return `<div class="month-nav"><strong>${month.getFullYear()}년 ${month.getMonth() + 1}월</strong><div class="month-arrows"><button data-action="${type}-prev" aria-label="이전 달">‹</button><button data-action="${type}-next" aria-label="다음 달">›</button></div></div>`; }
   function eventsFor(day, includeLiked = false) { return D.programs.filter(p => p.hasExactProgramPeriod && (has('applied', p.id) || (includeLiked && has('liked', p.id))) && p.start <= day && p.end >= day); }
   function miniCalendar() {
+    const dayPrograms = eventsFor(miniDay);
+    const dayTodos = state.todos.filter(t => t.date === miniDay);
+    const openCount = dayTodos.filter(t => !t.done).length;
+    const isEmpty = dayPrograms.length === 0 && dayTodos.length === 0;
+    const todoHeading = miniDay === today ? '오늘의 할 일' : `${short(miniDay)} 할 일`;
+    const emptyTodoMsg = miniDay === today
+      ? '오늘의 작은 목표를 하나 적어볼까요?'
+      : '이 날의 할 일을 미리 추가해 보세요.';
+
     return `
     <div class="panel-title">
       <h2>나의 일정</h2>
       <button
+        type="button"
         class="calendar-open-button"
         data-action="go-calendar"
         aria-label="전체 캘린더 보기"
@@ -722,11 +727,11 @@
     <div class="mini-days">
       ${gridDates(miniMonth).map(d => {
       const day = iso(d);
-      const event = eventsFor(day).length ||
-        state.todos.some(t => t.date === day);
+      const event = eventsFor(day).length || state.todos.some(t => t.date === day);
 
       return `
           <button
+            type="button"
             class="mini-day ${d.getMonth() !== miniMonth.getMonth() ? 'outside' : ''} ${day === today ? 'today' : ''} ${day === miniDay ? 'selected' : ''}"
             data-action="mini-day"
             data-date="${day}"
@@ -741,31 +746,36 @@
     </div>
 
     <div class="calendar-legend">
-      <span><i class="legend-dot"></i>신청 프로그램 · 할 일</span>
+      <span><i class="legend-dot"></i>일정 · 할 일</span>
     </div>
 
-    <div class="mini-selection">
-      ${short(miniDay)} 선택 날짜
-      ${eventsFor(miniDay).map(p => `
-        <button class="mini-event"
-          data-action="detail"
-          data-id="${p.id}">
-          ${esc(p.title)}
-        </button>
-      `).join('')}
-
-      ${!eventsFor(miniDay).length
-        ? '<div class="subtle">등록된 일정이 없어요.</div>'
-        : ''}
-
-      ${state.todos.filter(t => t.date === miniDay).map(t => `
-        <div class="subtle">
-          ${t.done ? '✓' : '·'} ${esc(t.text)}
+    <div class="mini-selection" style="margin-top:8px;">
+      ${dayPrograms.length ? `
+        <div class="selection-header" style="margin-bottom:6px;">
+          <strong>${short(miniDay)} 일정</strong>
         </div>
-      `).join('')}
+        ${dayPrograms.map(p => `
+          <button type="button" class="mini-event" data-action="detail" data-id="${p.id}">
+            ${esc(p.title)}
+          </button>
+        `).join('')}
+      ` : ''}
+
+      <div class="mini-todos" style="margin-top:${dayPrograms.length ? '14px' : '12px'};">
+        <div class="panel-title" style="margin-bottom:6px;">
+          <h3>${todoHeading} <span class="count">${openCount}</span></h3>
+        </div>
+        ${dayTodos.length
+        ? todoRows(dayTodos)
+        : `<p class="subtle" style="margin:0 0 14px;line-height:1.5;">${isEmpty ? emptyTodoMsg : '등록된 할 일이 없어요.'}</p>`}
+        <button type="button" class="add-todo" data-action="add-todo" data-date="${miniDay}" style="margin-top:4px;">
+          ＋ 할 일 추가
+        </button>
+      </div>
     </div>
   `;
   }
+
   function todoRows(todos, dates = false) { return todos.length ? `<div class="todo-list">${todos.map(t => `<div class="todo-row"><input type="checkbox" data-todo="${esc(t.id)}" aria-label="${esc(t.text)} 완료" ${t.done ? 'checked' : ''}><div class="todo-body"><span class="todo-text ${t.done ? 'done' : ''}">${esc(t.text)}</span>${dates ? `<span class="todo-date">${full(t.date)}</span>` : ''}</div><div class="todo-actions"><button class="tiny-button" data-action="edit-todo" data-id="${esc(t.id)}" aria-label="${esc(t.text)} 수정">✎</button><button class="tiny-button" data-action="delete-todo" data-id="${esc(t.id)}" aria-label="${esc(t.text)} 삭제">×</button></div></div>`).join('')}</div>` : '<p class="subtle" style="margin:22px 0">할 일이 없어요. 새로운 목표를 적어볼까요?</p>'; }
   function homeTodos() { const todos = state.todos.filter(t => t.date === today); return `<div class="panel-title"><h2>오늘의 할 일 <span class="count">${todos.filter(t => !t.done).length}</span></h2>${icon('bell')}</div><span class="subtle">${parse(today).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' })}</span>${todoRows(todos)}<button class="add-todo" data-action="add-todo" data-date="${today}">＋ 새로운 할 일 추가</button>`; }
   function myPrograms() { const ids = state[tab]; const items = D.programs.filter(p => ids.includes(p.id)); return heading('MY PROGRAMS', '나의 프로그램', '관심 있는 경험부터 신청한 프로그램까지, 한곳에서 관리하세요.') + `<div class="tabs" role="tablist" aria-label="프로그램 분류"><button class="tab ${tab === 'liked' ? 'active' : ''}" role="tab" aria-selected="${tab === 'liked'}" data-action="tab" data-tab="liked">찜한 프로그램 <span>${state.liked.length}</span></button><button class="tab ${tab === 'applied' ? 'active' : ''}" role="tab" aria-selected="${tab === 'applied'}" data-action="tab" data-tab="applied">신청 완료 프로그램 <span>${state.applied.length}</span></button></div><p class="info-note">${tab === 'liked' ? '마음에 드는 프로그램을 모아두었어요. 하트를 누르면 찜 목록에서 해제됩니다.' : '신청 완료는 개인 관리용 표시입니다. 실제 신청은 진행되지 않으며, 시작일이 된 프로그램(일정 미확인 공지 포함)은 로드맵에 표시됩니다.'}</p><div class="program-grid wide-grid" role="tabpanel">${items.length ? items.map(programCard).join('') : empty(tab === 'liked' ? '아직 찜한 프로그램이 없어요' : '아직 신청 완료로 표시한 프로그램이 없어요', '홈에서 관심 있는 프로그램을 찾아보세요.')}</div>`; }
@@ -781,7 +791,7 @@
     }
     const unknown = D.programs.filter(p => !p.hasExactProgramPeriod && (has('applied', p.id) || (showLiked && has('liked', p.id))));
     const monthTodos = state.todos.filter(t => t.date.startsWith(monthKey(calendarMonth))).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-    return heading('MY SCHEDULE', '캘린더', '프로그램 일정과 작은 할 일, 놓치지 않도록 한눈에 모았어요.') + `<div class="calendar-layout"><section class="panel big-calendar" aria-label="월간 캘린더"><div class="calendar-toolbar">${monthNav(calendarMonth, 'calendar')}<div class="calendar-controls"><label><input type="checkbox" id="show-liked" ${showLiked ? 'checked' : ''}>찜한 프로그램도 표시</label><button class="secondary-button" data-action="calendar-today">오늘</button></div></div><div class="big-weekdays">${weekdays.map(w => `<span>${w}</span>`).join('')}</div><div class="big-days">${cells}</div><div class="calendar-key"><span>신청 완료 프로그램</span><span>| 찜한 프로그램</span><span>· 개인 할 일</span></div>${unknown.length ? `<p class="info-note">운영 일정 미확인 ${unknown.length}건</p>${unknown.map(p => `<button class="text-button" data-action="detail" data-id="${p.id}">${esc(p.title)}</button>`).join('')}` : ''}</section><aside class="panel month-todos" id="month-todos"><div class="panel-title"><h2>${calendarMonth.getMonth() + 1}월의 리마인더 <span class="count">${monthTodos.filter(t => !t.done).length}</span></h2>${icon('bell')}</div><span class="subtle">이번 달에 해야 할 일들을 모았어요.</span><div class="selection-label">선택한 날짜 · ${full(selectedDay)} <button class="text-button" data-action="add-todo" data-date="${selectedDay}">＋ 추가</button></div>${todoRows(monthTodos, true)}<button class="add-todo" data-action="add-todo" data-date="${selectedDay}">＋ 새로운 할 일 추가</button></aside></div>`;
+    return heading('MY SCHEDULE', '캘린더', '프로그램 일정과 작은 할 일, 놓치지 않도록 한눈에 모았어요.') + `<div class="calendar-layout"><section class="panel big-calendar" aria-label="월간 캘린더"><div class="calendar-toolbar">${monthNav(calendarMonth, 'calendar')}<div class="calendar-controls"><label><input type="checkbox" id="show-liked" ${showLiked ? 'checked' : ''}>찜한 프로그램도 표시</label><button class="secondary-button" data-action="calendar-today">오늘</button></div></div><div class="big-weekdays">${weekdays.map(w => `<span>${w}</span>`).join('')}</div><div class="big-days">${cells}</div><div class="calendar-key"><span>신청 완료 프로그램</span><span>| 찜한 프로그램</span><span>· 개인 할 일</span></div>${unknown.length ? `<div class="calendar-unknown"><p class="info-note">운영 일정 미확인 ${unknown.length}건</p><div class="calendar-unknown-list">${unknown.map(p => `<button type="button" class="calendar-unknown-item" data-action="detail" data-id="${p.id}">${esc(p.title)} ↗</button>`).join('')}</div></div>` : ''}</section><aside class="panel month-todos" id="month-todos"><div class="panel-title"><h2>${calendarMonth.getMonth() + 1}월의 리마인더 <span class="count">${monthTodos.filter(t => !t.done).length}</span></h2>${icon('bell')}</div><span class="subtle">이번 달에 해야 할 일들을 모았어요.</span><div class="selection-label">선택한 날짜 · ${full(selectedDay)} <button class="text-button" data-action="add-todo" data-date="${selectedDay}">＋ 추가</button></div>${todoRows(monthTodos, true)}<button class="add-todo" data-action="add-todo" data-date="${selectedDay}">＋ 새로운 할 일 추가</button></aside></div>`;
   }
   function guideScope() {
     const auth = getAuth();
@@ -798,14 +808,14 @@
     const name = `${g.name} ${g.en || ''}`.toLowerCase();
 
     if (/컴퓨터|소프트웨어|computer|software|코딩/.test(name)) {
-      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <rect x="17" y="13" width="86" height="58" rx="6"/>
       <path d="M43 88h34M60 71v17M43 35l-10 8 10 8M77 35l10 8-10 8M67 32l-14 23"/>
     </svg>`;
     }
 
     if (/보안|정보보호|security/.test(name)) {
-      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <path d="M60 10 96 24v24c0 22-15 34-36 44C39 82 24 70 24 48V24L60 10Z"/>
       <rect x="43" y="43" width="34" height="25" rx="5"/>
       <path d="M50 43v-7a10 10 0 0 1 20 0v7M60 53v7"/>
@@ -813,7 +823,7 @@
     }
 
     if (/ai|인공지능|데이터|통계/.test(name)) {
-      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <path d="M20 80V20M20 80h82"/>
       <rect x="32" y="52" width="13" height="28" rx="3"/>
       <rect x="54" y="37" width="13" height="43" rx="3"/>
@@ -823,15 +833,45 @@
     </svg>`;
     }
 
-    if (/건축|실내|공간|architecture/.test(name)) {
-      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    if (/반도체|semiconductor/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="34" y="24" width="52" height="52" rx="7"/>
+      <rect x="47" y="37" width="26" height="26" rx="3"/>
+      <path d="M44 12v12M60 12v12M76 12v12M44 76v12M60 76v12M76 76v12M22 34h12M22 50h12M22 66h12M86 34h12M86 50h12M86 66h12"/>
+    </svg>`;
+    }
+
+    if (/전기|전자|정보통신|electrical|electronics|telecom|communication/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M66 14 34 55h24l-4 31 32-41H62l4-30Z"/>
+      <path d="M22 32a46 46 0 0 1 12-10M86 78a46 46 0 0 0 12-10"/>
+    </svg>`;
+    }
+
+    if (/기계|신소재|mechanical|materials/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="60" cy="50" r="14"/>
+      <path d="M60 18v10M60 72v10M28 50h10M82 50h10M37 27l7 7M76 66l7 7M83 27l-7 7M44 66l-7 7"/>
+      <circle cx="60" cy="50" r="24" stroke-dasharray="6 6"/>
+    </svg>`;
+    }
+
+    if (/화학|바이오|환경|에너지|chemical|bio|environment|energy/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M46 18h28M51 18v21L27 77a8 8 0 0 0 7 12h52a8 8 0 0 0 7-12L69 39V18"/>
+      <path d="M39 67c8-4 14 4 21 0s13-4 21 0"/>
+    </svg>`;
+    }
+
+    if (/건축|실내|공간|건설|도시|부동산|architecture|civil|urban/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <path d="M15 85V38l28-19v66M43 85V30l31-17v72M74 85V44l31-17v58"/>
       <path d="M25 48h8M25 61h8M54 42h9M54 57h9M84 54h9M84 68h9M12 85h96"/>
     </svg>`;
     }
 
-    if (/경영|경제|무역|business|management/.test(name)) {
-      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    if (/경영|경제|무역|회계|금융|비즈니스|business|management|economics|finance|accounting/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <rect x="15" y="31" width="90" height="57" rx="7"/>
       <path d="M43 31v-9h34v9M15 51h90M50 51v9h20v-9"/>
       <path d="m35 75 13-10 12 5 23-19"/>
@@ -839,11 +879,49 @@
     </svg>`;
     }
 
-    return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M60 12 98 34v39L60 94 22 73V34L60 12Z"/>
-    <path d="M22 34 60 56l38-22M60 56v38"/>
-    <circle cx="60" cy="56" r="9"/>
-  </svg>`;
+    if (/법학|행정|소방|law|public|fire/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M60 16v68M32 32h56M32 32 20 56h24L32 32Zm56 0-12 24h24L88 32ZM38 84h44"/>
+    </svg>`;
+    }
+
+    if (/미디어|커뮤니케이션|media|communication/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="18" y="25" width="62" height="50" rx="7"/>
+      <path d="m80 42 22-12v40L80 58V42Z"/>
+      <circle cx="46" cy="50" r="10"/>
+    </svg>`;
+    }
+
+    if (/헤리티지|heritage|호텔|관광|외식|hospitality|tourism/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 84V44a38 38 0 0 1 76 0v40M14 84h92M42 84V56a18 18 0 0 1 36 0v28"/>
+    </svg>`;
+    }
+
+    if (/의류|clothing|textile/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M38 22l22 14 22-14 18 14-10 20-10-5v37H44V51l-10 5-10-20 14-14Z"/>
+    </svg>`;
+    }
+
+    if (/아동|가족|복지|식품|영양|welfare|food|nutrition/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="46" cy="36" r="11"/>
+      <circle cx="76" cy="42" r="9"/>
+      <path d="M24 82c0-14 10-24 22-24s22 10 22 24M66 82c2-11 10-18 19-18 9 0 16 7 18 18"/>
+    </svg>`;
+    }
+
+    if (/언어|문화|language|literature|korean|english|japanese|chinese|russian/.test(name)) {
+      return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M60 24C44 16 29 18 18 23v56c11-5 26-7 42 1 16-8 31-6 42-1V23c-11-5-26-7-42 1v56"/>
+    </svg>`;
+    }
+
+    return `<svg viewBox="0 0 120 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m60 18 10 22 24 2-18 16 5 24-21-12-21 12 5-24-18-16 24-2 10-22Z"/>
+    </svg>`;
   }
 
   function guideCover(g, isMine) {
@@ -1106,7 +1184,7 @@
     const detailMediaHtml = g.detailImage
       ? `<div style="margin:18px 0;text-align:center;"><img src="${esc(g.detailImage)}" alt="${esc(g.name)} 상세 가이드북" style="max-width:100%;border-radius:10px;border:1px solid #e5e9f0;"></div>`
       : `<div class="guide-placeholder">운영자가 등록한 가이드북 상세 이미지가 표시되는 영역입니다.</div>`;
-    openModal('guide', id, `<div class="guide-modal-cover ${g.color}" ${g.image ? `style="background-image:url('${esc(g.image)}');background-size:cover;background-position:center;"` : ''}><small>MAJOR GUIDEBOOK</small><h3>${g.name}</h3>${g.image ? '' : `<span aria-hidden="true">${g.mark}</span>`}</div><h4>무엇을 배우나요?</h4><p>${g.subjects}</p><h4>어떤 진로로 이어질까요?</h4><p>${g.paths}</p><h4>이런 경험을 쌓아보세요</h4><ul class="modal-list"><li>전공의 기초를 프로젝트에 적용해 보기</li><li>관심 직무의 현직자와 만나 진로 탐색하기</li><li>협업 과정과 배운 점을 나만의 기록으로 남기기</li></ul>${detailMediaHtml}<button class="primary-button" data-action="guide-programs" data-id="${g.id}">추천 비교과 프로그램 찾기 ↗</button>`, '전공 가이드북');
+    openModal('guide', id, `<div class="guide-modal-cover ${g.color}" ${g.image ? `style="background-image:url('${esc(g.image)}');background-size:cover;background-position:center;"` : ''}><small>MAJOR GUIDEBOOK</small><h3>${g.name}</h3>${g.image ? '' : `<span class="guide-illustration" aria-hidden="true">${guideIllustration(g)}</span>`}</div><h4>무엇을 배우나요?</h4><p>${g.subjects}</p><h4>어떤 진로로 이어질까요?</h4><p>${g.paths}</p><h4>이런 경험을 쌓아보세요</h4><ul class="modal-list"><li>전공의 기초를 프로젝트에 적용해 보기</li><li>관심 직무의 현직자와 만나 진로 탐색하기</li><li>협업 과정과 배운 점을 나만의 기록으로 남기기</li></ul>${detailMediaHtml}<button class="primary-button" data-action="guide-programs" data-id="${g.id}">추천 비교과 프로그램 찾기 ↗</button>`, '전공 가이드북');
   }
 
   function fileRows(id) {
@@ -1408,13 +1486,14 @@
             const created = await apiFetch('/me/todos', { method: 'POST', body: JSON.stringify({ text, date }) });
             state.todos.push(created);
           }
-          save(); closeModal(); toast('할 일을 저장했습니다.'); return;
+          save(); closeModal(); if (page === 'home' || page === 'calendar') render(); toast('할 일을 저장했습니다.');
+          return;
         } catch (err) { toast(err.message); return; }
       }
 
       const existing = state.todos.find(t => t.id === modal.id);
       if (existing) { existing.text = text; existing.date = date; } else state.todos.push({ id: uid(), text, date, done: false });
-      save(); closeModal(); toast('할 일을 저장했습니다.');
+      save(); closeModal(); if (page === 'home' || page === 'calendar') render(); toast('할 일을 저장했습니다.');
     }
     else if (form.id === 'note-form') {
       e.preventDefault();
